@@ -702,7 +702,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                             type="fill"
                             paint={{
                                 'fill-color': '#34d399', // Lighter green (emerald-400)
-                                'fill-opacity': 0.25
+                                'fill-opacity': 0.025 // 10% of original 0.25 opacity
                             }}
                         />
                         <Layer
@@ -762,51 +762,46 @@ export function MapMain({ onLogout }: MapMainProps) {
                                 'line-color': 'rgba(0,0,0,0)'
                             }}
                         />
+                        {/* Outer White Border (Stroke) for all routes - Hidden if ANY route is currently selected */}
+                        <Layer
+                            id="routes-border"
+                            type="line"
+                            filter={['!=', !!selectedRoute, true]}
+                            paint={{
+                                'line-width': 4,
+                                'line-color': '#ffffff'
+                            }}
+                        />
+                        {/* Inner Brown Dashed Segment for unselected routes */}
                         <Layer
                             id="routes"
                             type="line"
                             filter={['!=', ['get', 'isSelected'], true]}
                             paint={{
-                                'line-width': 4,
-                                'line-color': [
-                                    'match',
-                                    ['get', 'difficulty'],
-                                    'Fácil', '#22c55e',
-                                    'Media', '#eab308',
-                                    'Difícil', '#ef4444',
-                                    'Experto', '#a855f7',
-                                    '#888888' // default
-                                ]
+                                'line-width': 2,
+                                'line-color': '#402A14',
+                                'line-dasharray': [2, 2]
                             }}
                         />
-                        {/* Highlights for Routes inside a Park */}
-                        <Layer
-                            id="routes-in-park-glow"
-                            type="line"
-                            filter={['==', ['get', 'inPark'], true]}
-                            paint={{
-                                'line-width': 8,
-                                'line-color': '#ffffff',
-                                'line-opacity': 0.7,
-                                'line-blur': 4
-                            }}
-                        />
-                        <Layer
-                            id="routes-selected"
-                            type="line"
-                            filter={['==', ['get', 'isSelected'], true]}
-                            paint={{
-                                'line-width': 4,
-                                'line-color': '#166534' // emerald-800
-                            }}
-                        />
+                        {/* Selected Route Outer Border */}
                         <Layer
                             id="routes-selected-border"
                             type="line"
                             filter={['==', ['get', 'isSelected'], true]}
                             paint={{
                                 'line-width': 6,
-                                'line-color': '#9ca3af', // gray-400
+                                'line-color': '#ffffff',
+                                'line-opacity': 0.8
+                            }}
+                        />
+                        {/* Inner Brown Segment for selected routes */}
+                        <Layer
+                            id="routes-selected"
+                            type="line"
+                            filter={['==', ['get', 'isSelected'], true]}
+                            paint={{
+                                'line-width': 3,
+                                'line-color': '#402A14',
                                 'line-dasharray': [2, 2]
                             }}
                         />
@@ -842,7 +837,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                                 }}
                             >
                                 <div className="flex items-center justify-center cursor-pointer group">
-                                    <div className="bg-red-600 px-3 py-1.5 rounded-full shadow-2xl border-2 border-white flex items-center gap-1.5 transform transition-all group-hover:scale-110 group-hover:bg-red-500">
+                                    <div className="bg-[#1BB39A] px-3 py-1.5 rounded-full shadow-2xl border-2 border-white flex items-center gap-1.5 transform transition-all group-hover:scale-110 group-hover:bg-[#169a84]">
                                         <Tent size={14} className="text-white" />
                                         <span className="text-white text-xs font-black leading-none">{pointCount}</span>
                                     </div>
@@ -864,7 +859,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                             }}
                         >
                             <div className="flex flex-col items-center group cursor-pointer">
-                                <div className="bg-red-600 p-2 rounded-full shadow-lg border-2 border-white transform transition-transform group-hover:scale-125 group-hover:bg-red-500">
+                                <div className="bg-[#1BB39A] p-2 rounded-full shadow-lg border-2 border-white transform transition-transform group-hover:scale-125 group-hover:bg-[#169a84]">
                                     <Tent size={16} className="text-white" />
                                 </div>
                                 <span className="mt-1 px-2 py-0.5 bg-gray-900/80 backdrop-blur-sm text-white text-[10px] font-bold rounded shadow-md opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
@@ -962,9 +957,8 @@ export function MapMain({ onLogout }: MapMainProps) {
                     route={selectedRoute}
                     onClose={() => {
                         setSelectedRoute(null);
-                        if (selectedParkForDetails) {
-                            setIsParkDetailsMinimized(false);
-                        }
+                        setSelectedParkForDetails(null);
+                        setIsParkDetailsMinimized(false);
                     }}
                 />
             )}
@@ -1094,11 +1088,29 @@ export function MapMain({ onLogout }: MapMainProps) {
             )}
 
             {selectedParkForDetails && isParkDetailsMinimized && (
-                <div className="absolute top-24 left-4 z-40">
+                <div className="absolute bottom-28 left-1/2 -translate-x-1/2 z-40">
                     <button
                         onClick={() => {
                             setIsParkDetailsMinimized(false);
                             setSelectedRoute(null);
+                            if (mapRef.current && selectedParkForDetails?.geom?.coordinates) {
+                                if (selectedParkForDetails.geom.type === 'Point') {
+                                    mapRef.current.flyTo({
+                                        center: selectedParkForDetails.geom.coordinates,
+                                        zoom: 11,
+                                        essential: true,
+                                        padding: { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 }
+                                    });
+                                } else {
+                                    const bbox = calculateBBox(selectedParkForDetails.geom.coordinates);
+                                    mapRef.current.fitBounds(bbox, {
+                                        padding: { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 },
+                                        essential: true,
+                                        duration: 1500,
+                                        maxZoom: 14
+                                    });
+                                }
+                            }
                         }}
                         className="bg-white/95 backdrop-blur shadow-2xl border-[3px] border-emerald-500 rounded-full py-3 px-6 flex items-center gap-3 hover:bg-emerald-50 transition-all text-emerald-700 font-bold hover:scale-105"
                     >

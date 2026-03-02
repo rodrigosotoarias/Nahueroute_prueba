@@ -1,4 +1,4 @@
-import { X, Navigation, Clock, Download, MapPin, Droplets, Ruler, TrendingUp, Accessibility, PawPrint } from 'lucide-react';
+import { X, Navigation, Clock, Droplets, Ruler, TrendingUp, Accessibility, PawPrint, MapPin } from 'lucide-react';
 import { type Route } from '../types';
 
 interface RouteDetailsProps {
@@ -6,23 +6,22 @@ interface RouteDetailsProps {
     onClose: () => void;
 }
 
-const difficultyColors = {
-    'Fácil': 'text-green-500 bg-green-500/10 border-green-500/20',
-    'Media': 'text-yellow-500 bg-yellow-500/10 border-yellow-500/20',
-    'Difícil': 'text-red-500 bg-red-500/10 border-red-500/20',
-    'Experto': 'text-purple-500 bg-purple-500/10 border-purple-500/20'
+const difficultyColors: Record<string, string> = {
+    'Fácil': 'text-green-400',
+    'Media': 'text-yellow-500',
+    'Difícil': 'text-red-400',
+    'Experto': 'text-purple-400'
 };
 
 export function RouteDetails({ route, onClose }: RouteDetailsProps) {
     const duration = route["Tiempo estimado"] || 'N/A';
     const difficulty = route.difficulty || 'Media';
-
     const isPetFriendly = route["Pet-friendly"]?.toLowerCase().includes('si');
 
     return (
-        <div className="absolute inset-y-0 left-0 w-full md:w-[400px] bg-gray-900 text-white shadow-2xl z-30 flex flex-col transform transition-transform duration-300 ease-in-out border-r border-white/10">
-            {/* Hero Image */}
-            <div className="relative h-64 w-full">
+        <div className="absolute top-[80px] bottom-[100px] left-[20px] w-[350px] bg-[#Ece5d3] text-[#36271c] shadow-2xl z-30 flex flex-col rounded-[35px] overflow-hidden border-2 border-white/40">
+            {/* Header Image */}
+            <div className="relative h-[220px] w-full shrink-0">
                 <img
                     src={route.Fotos || `https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&q=80&w=800`}
                     alt={route.name}
@@ -30,89 +29,86 @@ export function RouteDetails({ route, onClose }: RouteDetailsProps) {
                 />
                 <button
                     onClick={onClose}
-                    className="absolute top-4 left-4 p-2 bg-black/40 backdrop-blur-md rounded-full hover:bg-black/60 transition-colors"
+                    className="absolute top-4 right-4 p-2 bg-[#36271c]/60 backdrop-blur-md text-white rounded-full hover:bg-[#36271c]/80 transition-colors z-20"
                 >
                     <X size={20} />
                 </button>
-                <div className="absolute bottom-0 left-0 w-full h-24 bg-gradient-to-t from-gray-900 to-transparent"></div>
+                <div className="absolute bottom-0 left-0 w-full h-24 bg-gradient-to-t from-[#Ece5d3] to-transparent"></div>
             </div>
 
-            {/* Content */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
-                {/* Header Info */}
+            {/* Content Area */}
+            <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-5 custom-scrollbar relative z-10 -mt-8">
+                {/* Headers & Tags */}
                 <div>
-                    <h2 className="text-3xl font-bold mb-3">{route.name}</h2>
+                    <h2 className="text-2xl font-bold leading-tight mb-3 pr-8">{route.name}</h2>
                     <div className="flex flex-wrap gap-2">
-                        <span className={`px-3 py-1 rounded-full text-xs font-bold border ${difficultyColors[difficulty] || difficultyColors['Media']}`}>
-                            {difficulty}
+                        <span className="flex items-center justify-center px-4 py-1.5 rounded-full bg-[#36271c] text-xs font-bold shadow-sm">
+                            <span className={difficultyColors[difficulty] || difficultyColors['Media']}>{difficulty}</span>
                         </span>
-                        <div className="flex items-center gap-1 bg-white/5 px-3 py-1 rounded-full text-xs text-gray-400">
-                            <MapPin size={12} className="text-emerald-500" />
-                            <span>{route["Región"] || 'Chile'}</span>
+                        <div className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#36271c] text-xs shadow-sm">
+                            <MapPin size={12} className="text-gray-400" />
+                            <span className="text-gray-300">{route["Región"] || 'Chile'}</span>
                         </div>
                     </div>
                 </div>
 
-                {/* Technical Grid */}
-                <div className="grid grid-cols-2 gap-3">
-                    <div className="bg-white/5 p-4 rounded-2xl border border-white/10 flex flex-col gap-1 text-center">
-                        <Ruler size={18} className="mx-auto text-blue-400" />
-                        <span className="text-[10px] text-gray-500 uppercase font-bold">Distancia</span>
-                        <span className="text-sm font-semibold">{route["Distancia"] || '--'}</span>
+                {/* Grid */}
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                    <div className="bg-[#36271c] text-[#Ece5d3] p-4 rounded-3xl flex flex-col items-center justify-center text-center gap-1 shadow-md">
+                        <Ruler size={18} className="text-blue-400" />
+                        <span className="text-[9px] uppercase tracking-widest opacity-70 font-semibold mt-1">Distancia</span>
+                        <span className="text-sm font-bold">{route["Distancia"] || '--'}</span>
                     </div>
-                    <div className="bg-white/5 p-4 rounded-2xl border border-white/10 flex flex-col gap-1 text-center">
-                        <Clock size={18} className="mx-auto text-emerald-400" />
-                        <span className="text-[10px] text-gray-500 uppercase font-bold">Tiempo</span>
-                        <span className="text-sm font-semibold">{duration}</span>
+                    <div className="bg-[#36271c] text-[#Ece5d3] p-4 rounded-3xl flex flex-col items-center justify-center text-center gap-1 shadow-md">
+                        <Clock size={18} className="text-green-400" />
+                        <span className="text-[9px] uppercase tracking-widest opacity-70 font-semibold mt-1">Tiempo</span>
+                        <span className="text-sm font-bold">{duration}</span>
                     </div>
-                    <div className="bg-white/5 p-4 rounded-2xl border border-white/10 flex flex-col gap-1 text-center">
-                        <TrendingUp size={18} className="mx-auto text-yellow-500" />
-                        <span className="text-[10px] text-gray-500 uppercase font-bold">Desnivel</span>
-                        <span className="text-sm font-semibold">{route["Desnivel"] || '--'}</span>
+                    <div className="bg-[#36271c] text-[#Ece5d3] p-4 rounded-3xl flex flex-col items-center justify-center text-center gap-1 shadow-md">
+                        <TrendingUp size={18} className="text-yellow-500" />
+                        <span className="text-[9px] uppercase tracking-widest opacity-70 font-semibold mt-1">Desnivel</span>
+                        <span className="text-sm font-bold">{route["Desnivel"] || '--'}</span>
                     </div>
-                    <div className="bg-white/5 p-4 rounded-2xl border border-white/10 flex flex-col gap-1 text-center">
-                        <Droplets size={18} className="mx-auto text-cyan-400" />
-                        <span className="text-[10px] text-gray-500 uppercase font-bold">Agua</span>
-                        <span className="text-sm font-semibold line-clamp-1">{route["Agua"] || 'No hay'}</span>
+                    <div className="bg-[#36271c] text-[#Ece5d3] p-4 rounded-3xl flex flex-col items-center justify-center text-center gap-1 shadow-md">
+                        <Droplets size={18} className="text-cyan-400" />
+                        <span className="text-[9px] uppercase tracking-widest opacity-70 font-semibold mt-1">Agua</span>
+                        <span className="text-sm font-bold line-clamp-1">{route["Agua"] || 'No hay'}</span>
                     </div>
                 </div>
 
-                {/* Characteristics */}
-                <div className="space-y-3">
-                    <h3 className="text-sm font-bold text-emerald-400 uppercase tracking-wider">Detalles adicionales</h3>
-                    <div className="space-y-2">
-                        <div className="flex items-center justify-between p-3 bg-white/5 rounded-xl text-sm">
+                {/* Additional Details */}
+                <div className="space-y-3 pt-4">
+                    <h3 className="text-[11px] font-black uppercase tracking-widest text-[#36271c]/70">Detalles adicionales</h3>
+                    <div className="space-y-3">
+                        <div className="flex items-center justify-between text-sm font-bold">
                             <div className="flex items-center gap-3">
-                                <Accessibility size={18} className="text-gray-400" />
+                                <Accessibility size={18} className="text-[#36271c]/60" />
                                 <span>Accesibilidad</span>
                             </div>
-                            <span className="font-semibold text-gray-300">{route["Accesibilidad"] || 'Normal'}</span>
+                            <span className="text-[#36271c]/80">{route["Accesibilidad"] || 'Normal'}</span>
                         </div>
-                        <div className="flex items-center justify-between p-3 bg-white/5 rounded-xl text-sm">
+                        <div className="flex items-center justify-between text-sm font-bold">
                             <div className="flex items-center gap-3">
-                                <PawPrint size={18} className={isPetFriendly ? "text-emerald-500" : "text-red-400"} />
+                                <PawPrint size={18} className="text-[#36271c]/60" />
                                 <span>Mascotas</span>
                             </div>
-                            <span className="font-semibold text-gray-300">
+                            <span className="text-[#36271c]/80">
                                 {isPetFriendly ? 'Permitidas' : 'No permitidas'}
                             </span>
                         </div>
                     </div>
                 </div>
+            </div>
 
-                {/* Actions */}
-                <div className="grid grid-cols-2 gap-3 pt-4">
-                    <button className="flex items-center justify-center gap-3 p-4 bg-emerald-600 hover:bg-emerald-500 transition-colors rounded-2xl font-bold">
-                        <Navigation size={20} />
-                        Mapa
-                    </button>
-                    <button className="flex items-center justify-center gap-3 p-4 bg-white/5 hover:bg-white/10 transition-colors rounded-2xl font-bold">
-                        <Download size={20} />
-                        Offline
-                    </button>
-                </div>
+            {/* Bottom Button Action */}
+            <div className="px-6 pb-6 shrink-0 bg-[#Ece5d3] relative z-20">
+                <button className="w-full bg-[#36271c] hover:bg-[#2a1d13] text-[#1BB39A] flex flex-col items-center justify-center gap-1 py-3 rounded-full transition-colors shadow-xl group">
+                    <span className="bg-[#1BB39A]/10 p-2 rounded-full group-hover:bg-[#1BB39A]/20 transition-colors">
+                        <Navigation size={20} strokeWidth={2.5} />
+                    </span>
+                    <span className="text-xs font-bold tracking-wide">Explorar</span>
+                </button>
             </div>
         </div>
     );
 }
-
