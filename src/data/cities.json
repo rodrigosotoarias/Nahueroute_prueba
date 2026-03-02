@@ -1,0 +1,341 @@
+{
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Arica",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -70.3126,
+                    -18.4783
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Iquique",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -70.1503,
+                    -20.2133
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Antofagasta",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -70.3975,
+                    -23.6509
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Calama",
+                "rank": 2
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -68.9293,
+                    -22.4544
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Copiapó",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -70.3323,
+                    -27.3668
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "La Serena",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -71.2520,
+                    -29.9027
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Coquimbo",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -71.3395,
+                    -29.9533
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Valparaíso",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -71.6127,
+                    -33.0472
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Viña del Mar",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -71.5518,
+                    -33.0245
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Santiago",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -70.6693,
+                    -33.4489
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Rancagua",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -70.7444,
+                    -34.1708
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Curicó",
+                "rank": 2
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -71.2394,
+                    -34.9852
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Talca",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -71.6554,
+                    -35.4264
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Chillán",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -72.1022,
+                    -36.6063
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Concepción",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -73.0444,
+                    -36.8201
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Talcahuano",
+                "rank": 2
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -73.1168,
+                    -36.7249
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Los Ángeles",
+                "rank": 2
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -72.3539,
+                    -37.4697
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Temuco",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -72.5904,
+                    -38.7359
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Valdivia",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -73.2452,
+                    -39.8196
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Osorno",
+                "rank": 2
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -73.1331,
+                    -40.5739
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Puerto Montt",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -72.9424,
+                    -41.4693
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Coyhaique",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -72.0683,
+                    -45.5712
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Puerto Natales",
+                "rank": 2
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -72.4875,
+                    -51.7269
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "name": "Punta Arenas",
+                "rank": 1
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -70.9171,
+                    -53.1638
+                ]
+            }
+        }
+    ]
+}

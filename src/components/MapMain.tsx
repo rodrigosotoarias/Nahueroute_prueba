@@ -1,0 +1,1084 @@
+import { useEffect, useState, useRef, useMemo } from 'react';
+import Map, { Marker, Source, Layer, type MapRef } from 'react-map-gl/maplibre';
+import useSupercluster from 'use-supercluster';
+import { supabase } from '../supabaseClient';
+import { type Camping, type Route } from '../types';
+import { useGeolocation } from '../useGeolocation';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { Tent, Crosshair, LogOut, Layers, Route as RouteIcon, Signal, ChevronDown, MapPin, Trees } from 'lucide-react';
+import { CampingDetails } from './CampingDetails';
+import { RouteDetails } from './RouteDetails';
+import citiesData from '../data/cities.json';
+import { ParksModal } from './ParksModal';
+import { ParkDetails } from './ParkDetails';
+import booleanIntersects from '@turf/boolean-intersects';
+
+const CHILE_REGIONS = [
+    { name: 'Arica y Parinacota', fullName: 'Región de Arica y Parinacota', bbox: [[-70.377, -19.229], [-68.918, -17.498]], lat: -18.4746, lon: -70.2975, zoom: 7.5 },
+    { name: 'Tarapacá', fullName: 'Región de Tarapacá', bbox: [[-70.285, -21.630], [-68.404, -18.936]], lat: -20.2133, lon: -70.1503, zoom: 7.5 },
+    { name: 'Antofagasta', fullName: 'Región de Antofagasta', bbox: [[-70.736, -26.061], [-66.990, -20.934]], lat: -23.6509, lon: -70.3975, zoom: 6.5 },
+    { name: 'Atacama', fullName: 'Región de Atacama', bbox: [[-71.517, -29.535], [-68.263, -25.287]], lat: -27.3668, lon: -70.3323, zoom: 6.5 },
+    { name: 'Coquimbo', fullName: 'Región de Coquimbo', bbox: [[-71.715, -32.282], [-69.809, -29.037]], lat: -29.9533, lon: -71.2436, zoom: 7.5 },
+    { name: 'Valparaíso', fullName: 'Región de Valparaíso', bbox: [[-72.228, -34.004], [-69.991, -32.030]], lat: -33.0472, lon: -71.6127, zoom: 8 },
+    { name: 'Metropolitana', fullName: 'Región Metropolitana de Santiago', bbox: [[-71.714, -34.290], [-69.769, -32.923]], lat: -33.4489, lon: -70.6693, zoom: 9.5 },
+    { name: "O'Higgins", fullName: "Región del Libertador Bernardo O'Higgins", bbox: [[-72.056, -35.005], [-70.009, -33.851]], lat: -34.1708, lon: -70.7444, zoom: 8.5 },
+    { name: 'Maule', fullName: 'Región del Maule', bbox: [[-72.783, -36.542], [-70.316, -34.684]], lat: -35.4264, lon: -71.6554, zoom: 8.5 },
+    { name: 'Ñuble', fullName: 'Región de Ñuble', bbox: [[-72.882, -37.197], [-71.007, -36.005]], lat: -36.6063, lon: -72.1022, zoom: 9 },
+    { name: 'Biobío', fullName: 'Región del Bío-Bío', bbox: [[-73.949, -38.492], [-70.983, -36.445]], lat: -36.8201, lon: -73.0444, zoom: 8.5 },
+    { name: 'La Araucanía', fullName: 'Región de La Araucanía', bbox: [[-73.517, -39.635], [-70.827, -37.590]], lat: -38.7359, lon: -72.5904, zoom: 8.5 },
+    { name: 'Los Ríos', fullName: 'Región de Los Ríos', bbox: [[-73.723, -40.680], [-71.592, -39.288]], lat: -39.8196, lon: -73.2452, zoom: 9 },
+    { name: 'Los Lagos', fullName: 'Región de Los Lagos', bbox: [[-74.828, -44.067], [-71.581, -40.236]], lat: -41.4693, lon: -72.9424, zoom: 7.5 },
+    { name: 'Aysén', fullName: 'Región de Aysén del Gral.Ibañez del Campo', bbox: [[-75.644, -49.211], [-71.091, -43.641]], lat: -45.5712, lon: -72.0683, zoom: 6 },
+    { name: 'Magallanes', fullName: 'Región de Magallanes y Antártica Chilena', bbox: [[-75.690, -55.979], [-66.419, -48.595]], lat: -53.1638, lon: -70.9171, zoom: 5 },
+];
+
+// Define map styles outside the component to prevent recreation on every render
+const MAP_STYLES: Record<string, any> = {
+    satellite: {
+        version: 8,
+        sources: {
+            'raster-tiles': {
+                type: 'raster',
+                tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+                tileSize: 256,
+                attribution: 'Esri World Imagery'
+            }
+        },
+        layers: [{ id: 'satellite-layer', type: 'raster', source: 'raster-tiles', minzoom: 0, maxzoom: 22 }]
+    },
+    streets: {
+        version: 8,
+        sources: {
+            'osm-tiles': {
+                type: 'raster',
+                tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                attribution: '&copy; OpenStreetMap contributors'
+            }
+        },
+        layers: [{ id: 'osm-layer', type: 'raster', source: 'osm-tiles', minzoom: 0, maxzoom: 19 }]
+    }
+};
+
+// Define constants outside component
+const MAP_CONTAINER_STYLE = { width: '100%', height: '100%' };
+const SIDEBAR_WIDTH = 450;
+const TOTAL_LEFT_OFFSET = 450;
+const RIGHT_OFFSET = 250; // Extra right padding to push the map center to the left
+const MAP_SAFE_MARGIN = 40;
+
+interface MapMainProps {
+    onLogout: () => void;
+}
+
+export function MapMain({ onLogout }: MapMainProps) {
+    const mapRef = useRef<MapRef>(null);
+    const { latitude: userLat, longitude: userLon } = useGeolocation();
+
+    const [viewState, setViewState] = useState({
+        latitude: -51.0, // Default to Patagonia
+        longitude: -73.0,
+        zoom: 9
+    });
+
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchResults, setSearchResults] = useState<any[]>([]);
+    const [isSearching, setIsSearching] = useState(false);
+
+    const [campings, setCampings] = useState<Camping[]>([]);
+    const [routes, setRoutes] = useState<Route[]>([]);
+    const [selectedCamping, setSelectedCamping] = useState<Camping | null>(null);
+    const [selectedRoute, setSelectedRoute] = useState<Route | null>(null);
+    const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
+    const [cursor, setCursor] = useState('auto');
+
+    const [isParksModalOpen, setIsParksModalOpen] = useState(false);
+    const [selectedParkForDetails, setSelectedParkForDetails] = useState<any>(null);
+    const [isParkDetailsMinimized, setIsParkDetailsMinimized] = useState(false);
+    const [protectedAreas, setProtectedAreas] = useState<any[]>([]);
+    const [bounds, setBounds] = useState<[number, number, number, number] | null>(null);
+
+    // Sidebar States
+    const [showCampings, setShowCampings] = useState(true);
+    const [showRoutes, setShowRoutes] = useState(true);
+    const [basemapType, setBasemapType] = useState<'satellite' | 'streets'>('satellite');
+
+    // Advanced Filters Selectors
+    const [difficultyFilter, setDifficultyFilter] = useState<string>('all');
+    const [comunaFilter, setComunaFilter] = useState<string>('all');
+    const [accesibilidadFilter, setAccesibilidadFilter] = useState<string>('all');
+    const [banosFilter, setBanosFilter] = useState<string>('all');
+    const [electricidadFilter, setElectricidadFilter] = useState<string>('all');
+    const [distanciaFilter, setDistanciaFilter] = useState<string>('all');
+    const [tiempoFilter, setTiempoFilter] = useState<string>('all');
+
+    // UI Dropdown Management
+    const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+
+    // Persistence Padding for centering
+    const mapPadding = useMemo(() => {
+        return (selectedCamping || selectedRoute || selectedParkForDetails)
+            ? { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 }
+            : { left: 0, top: 0, right: 0, bottom: 0 };
+    }, [selectedCamping, selectedRoute, selectedParkForDetails]);
+
+    // Initialize map with user location once available
+    useEffect(() => {
+        if (userLat && userLon) {
+            setViewState(prev => ({
+                ...prev,
+                latitude: userLat,
+                longitude: userLon,
+                zoom: 12
+            }));
+        }
+    }, [userLat, userLon]);
+
+    useEffect(() => {
+        // Initial fetch
+        fetchData(viewState.latitude, viewState.longitude);
+    }, []); // Only run once on mount, subsequent fetches handled by onMoveEnd
+
+    async function fetchData(lat: number, lon: number) {
+        // 1. Get Campings
+        const { data: campingsData, error: campingsError } = await supabase
+            .rpc('get_campings_nearby', {
+                lat: lat,
+                lon: lon,
+                radius_meters: 50000 // 50km radius search
+            });
+
+        if (campingsError) console.error('Error fetching campings:', campingsError);
+        else setCampings(campingsData || []);
+
+        // 2. Get Routes
+        const { data: routesData, error: routesError } = await supabase
+            .rpc('get_routes_nearby', {
+                lat: lat,
+                lon: lon,
+                radius_meters: 50000
+            });
+
+        if (routesError) console.error('Error fetching routes:', routesError);
+        else setRoutes(routesData || []);
+
+        // 3. Get All Protected Areas from protected_areas
+        const { data: areasData, error: areasError } = await supabase
+            .from('protected_areas')
+            .select('*')
+            .in('tipo_snasp', ['Parque', 'Reserva', 'Monumento', 'Parque Nacional', 'Reserva Nacional', 'Monumento Natural']);
+
+        if (areasError) console.error('Error fetching areas:', areasError);
+        else setProtectedAreas(areasData || []);
+    }
+
+    const handleMoveEnd = (evt: any) => {
+        setViewState(evt.viewState);
+        const { latitude, longitude } = evt.viewState;
+        fetchData(latitude, longitude);
+    };
+
+    const normalizeStr = (str: any) => typeof str === 'string' ? str.trim().toLowerCase() : '';
+
+    const routesGeoJSON = useMemo(() => {
+        const filteredRoutes = routes.filter(r => {
+            if (selectedRoute && r.id === selectedRoute.id) return true;
+
+            let match = true;
+
+            if (showCampings && showRoutes) {
+                if (comunaFilter !== 'all' && r.Comuna !== comunaFilter) match = false;
+
+                if (accesibilidadFilter !== 'all') {
+                    if (accesibilidadFilter === 'null_value') {
+                        if (r.Accesibilidad !== null && r.Accesibilidad !== undefined && String(r.Accesibilidad).trim() !== '') match = false;
+                    } else if (normalizeStr(r.Accesibilidad) !== normalizeStr(accesibilidadFilter)) match = false;
+                }
+            } else if (!showCampings && showRoutes) {
+                if (difficultyFilter !== 'all') {
+                    if (difficultyFilter === 'null_value') {
+                        if (r.difficulty !== null && r.difficulty !== undefined && String(r.difficulty).trim() !== '') match = false;
+                    } else if (normalizeStr(r.difficulty) !== normalizeStr(difficultyFilter)) match = false;
+                }
+
+                if (tiempoFilter !== 'all') {
+                    if (tiempoFilter === 'null_value') {
+                        if (r['Tiempo estimado'] !== null && r['Tiempo estimado'] !== undefined && String(r['Tiempo estimado']).trim() !== '') match = false;
+                    } else if (normalizeStr(r['Tiempo estimado']) !== normalizeStr(tiempoFilter)) match = false;
+                }
+
+                if (distanciaFilter !== 'all') {
+                    const dist = parseFloat(r.Distancia || '0');
+                    if (distanciaFilter === '0-2' && dist > 2) match = false;
+                    if (distanciaFilter === '2-5' && (dist <= 2 || dist > 5)) match = false;
+                    if (distanciaFilter === '5+' && dist <= 5) match = false;
+                }
+            }
+            return match;
+        });
+
+        return {
+            type: 'FeatureCollection',
+            features: filteredRoutes.map(r => {
+                let inPark = false;
+                if (selectedParkForDetails && selectedParkForDetails.geom && r.geom) {
+                    try {
+                        inPark = booleanIntersects(selectedParkForDetails.geom, r.geom);
+                    } catch (e) {
+                        // ignore turf errors for invalid geometries
+                    }
+                }
+
+                return {
+                    type: 'Feature',
+                    geometry: r.geom,
+                    properties: {
+                        ...r,
+                        isSelected: selectedRoute?.id === r.id,
+                        inPark: inPark
+                    }
+                };
+            })
+        };
+    }, [routes, selectedRoute, showCampings, showRoutes, comunaFilter, accesibilidadFilter, difficultyFilter, tiempoFilter, distanciaFilter, selectedParkForDetails]);
+
+    const filteredCampings = campings.filter(c => {
+        // If it's the selected camping, always show it
+        if (selectedCamping && c.id === selectedCamping.id) return true;
+
+        let match = true;
+
+        if (showCampings && showRoutes) {
+            if (comunaFilter !== 'all' && c.Comuna !== comunaFilter) match = false;
+            // The user requested Acceso from campings for the Accesibilidad filter (when both are shown)
+            if (accesibilidadFilter !== 'all') {
+                if (accesibilidadFilter === 'null_value') {
+                    if (c.Acceso !== null && c.Acceso !== undefined && String(c.Acceso).trim() !== '') match = false;
+                } else if (normalizeStr(c.Acceso) !== normalizeStr(accesibilidadFilter)) match = false;
+            }
+        } else if (showCampings && !showRoutes) {
+            if (banosFilter !== 'all') {
+                if (banosFilter === 'null_value') {
+                    if (c['Servicios (Disponibilidad de Baños)'] !== null && c['Servicios (Disponibilidad de Baños)'] !== undefined && String(c['Servicios (Disponibilidad de Baños)']).trim() !== '') match = false;
+                } else if (normalizeStr(c['Servicios (Disponibilidad de Baños)']) !== normalizeStr(banosFilter)) match = false;
+            }
+
+            if (electricidadFilter !== 'all') {
+                if (electricidadFilter === 'null_value') {
+                    if (c.Electricidad !== null && c.Electricidad !== undefined && String(c.Electricidad).trim() !== '') match = false;
+                } else if (normalizeStr(c.Electricidad) !== normalizeStr(electricidadFilter)) match = false;
+            }
+        }
+
+        return match;
+    });
+
+    // Convert campings to GeoJSON points for clustering
+    const points = useMemo(() => {
+        return filteredCampings.map(camping => ({
+            type: 'Feature' as const,
+            properties: {
+                cluster: false,
+                campingId: camping.id,
+                camping: camping
+            },
+            geometry: {
+                type: 'Point' as const,
+                coordinates: [camping.geom.coordinates[0], camping.geom.coordinates[1]]
+            }
+        }));
+    }, [filteredCampings]);
+
+    const { clusters, supercluster } = useSupercluster({
+        points,
+        bounds: bounds || undefined,
+        zoom: viewState.zoom,
+        options: { radius: 75, maxZoom: 20 }
+    });
+
+    // Update bounds whenever the map moved or zoomed
+    useEffect(() => {
+        if (mapRef.current) {
+            const mapBounds = mapRef.current.getMap().getBounds();
+            setBounds([
+                mapBounds.getWest(),
+                mapBounds.getSouth(),
+                mapBounds.getEast(),
+                mapBounds.getNorth()
+            ]);
+        }
+    }, [viewState]);
+
+    const interactiveLayerIds = useMemo(() => {
+        const ids = [];
+        if (showRoutes) ids.push('routes-hit', 'routes');
+        return ids;
+    }, [showRoutes]);
+
+    const handleSearch = async (query: string) => {
+        setSearchQuery(query);
+        if (query.length < 3) {
+            setSearchResults([]);
+            return;
+        }
+
+        setIsSearching(true);
+        try {
+            const { data: campings } = await supabase
+                .from('campings')
+                .select('*')
+                .ilike('Nombre', `%${query}%`)
+                .limit(5);
+
+            const { data: routes } = await supabase
+                .from('routes')
+                .select('*')
+                .ilike('name', `%${query}%`)
+                .limit(5);
+
+            const { data: parks } = await supabase
+                .from('protected_areas')
+                .select('*')
+                .ilike('nombre', `%${query}%`)
+                .limit(5);
+
+            const combined = [
+                ...(campings || []).map(c => ({ ...c, type: 'camping' })),
+                ...(routes || []).map(r => ({ ...r, type: 'route' })),
+                ...(parks || []).map(p => ({
+                    ...p,
+                    type: 'park',
+                    displayName: p.nombre.replace(/^P\.N\.\s*/i, '').trim()
+                }))
+            ];
+            setSearchResults(combined);
+        } catch (error) {
+            console.error('Search error:', error);
+        } finally {
+            setIsSearching(false);
+        }
+    };
+
+    const handleRegionSelect = (region: typeof CHILE_REGIONS[0] | null) => {
+        if (region === null) {
+            setSelectedRegion(null);
+            setActiveDropdown(null);
+            return;
+        }
+
+        if (!mapRef.current) return;
+
+        setSelectedRegion(region.name);
+        setActiveDropdown(null);
+
+        if (region.bbox) {
+            mapRef.current.fitBounds(
+                [
+                    [region.bbox[0][0], region.bbox[0][1]],
+                    [region.bbox[1][0], region.bbox[1][1]]
+                ],
+                {
+                    padding: 40,
+                    duration: 2000,
+                    essential: true
+                }
+            );
+        } else {
+            mapRef.current.flyTo({
+                center: [region.lon, region.lat],
+                zoom: region.zoom,
+                essential: true,
+                padding: { left: SIDEBAR_WIDTH + MAP_SAFE_MARGIN }
+            });
+        }
+    };
+
+    const calculateBBox = (coordinates: any): [[number, number], [number, number]] => {
+        let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
+
+        const process = (coords: any) => {
+            if (Array.isArray(coords[0])) {
+                coords.forEach(process);
+            } else {
+                const [lon, lat] = coords;
+                if (lon < minLon) minLon = lon;
+                if (lon > maxLon) maxLon = lon;
+                if (lat < minLat) minLat = lat;
+                if (lat > maxLat) maxLat = lat;
+            }
+        };
+
+        process(coordinates);
+        return [[minLon, minLat], [maxLon, maxLat]];
+    };
+
+    const flyToLocation = (item: any) => {
+        if (!mapRef.current) return;
+
+        if (item.type === 'park') {
+            setSelectedParkForDetails(item);
+            setIsParkDetailsMinimized(false);
+            setSelectedCamping(null);
+            setSelectedRoute(null);
+            setSearchResults([]);
+
+            setTimeout(() => {
+                if (item.geom && item.geom.coordinates && mapRef.current) {
+                    if (item.geom.type === 'Point') {
+                        mapRef.current.flyTo({
+                            center: item.geom.coordinates,
+                            zoom: 11,
+                            essential: true,
+                            padding: { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 }
+                        });
+                    } else {
+                        const bbox = calculateBBox(item.geom.coordinates);
+                        mapRef.current.fitBounds(bbox, {
+                            padding: { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 },
+                            essential: true,
+                            duration: 1500,
+                            maxZoom: 14
+                        });
+                    }
+                }
+            }, 350);
+            return;
+        }
+
+        const coords = item.geom?.coordinates;
+        if (!coords) return;
+
+        let center: [number, number] | undefined;
+        if (item.geom.type === 'Point') {
+            center = coords;
+        } else if (item.geom.type === 'LineString') {
+            center = coords[0];
+        }
+
+        if (item.type === 'route') {
+            setSearchResults([]);
+            setSearchQuery(item.Nombre || item.name);
+            setSelectedRoute(item as Route);
+            setSelectedCamping(null);
+            if (selectedParkForDetails) {
+                setIsParkDetailsMinimized(true);
+            }
+
+            if (mapRef.current) {
+                const bbox = calculateBBox(item.geom.coordinates);
+                mapRef.current.fitBounds(bbox, {
+                    padding: { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 },
+                    essential: true,
+                    duration: 1500,
+                    maxZoom: 15
+                });
+            }
+        } else if (center) {
+            setSearchResults([]);
+            setSearchQuery(item.Nombre || item.name);
+            setSelectedCamping(item);
+            setSelectedRoute(null);
+            // DO NOT clear selectedParkForDetails so the park stays visible
+            // setSelectedParkForDetails(null);
+
+            if (mapRef.current && center) {
+                mapRef.current.flyTo({
+                    center: center,
+                    zoom: 15,
+                    essential: true,
+                    duration: 1500,
+                    padding: { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 }
+                });
+            }
+        }
+    };
+
+    const onMapClick = (event: any) => {
+        const features = event.features;
+        if (features && features.length > 0) {
+            const feature = features[0];
+            if (feature.layer.id === 'routes-hit' || feature.layer.id === 'routes') {
+                const routeId = feature.properties.id;
+                const route = routes.find(r => r.id === routeId);
+                if (route) {
+                    flyToLocation({ ...route, type: 'route' });
+                }
+            }
+        }
+    };
+
+    const onMouseEnter = () => setCursor('pointer');
+    const onMouseLeave = () => setCursor('auto');
+
+    const selectedRegionData = CHILE_REGIONS.find(r => r.name === selectedRegion);
+    const selectedRegionFullName = selectedRegionData?.fullName || '';
+
+    // Dynamic Options Generators
+    const generateOptions = (items: any[], getter: (item: any) => any) => {
+        const uniqueValues = new Set<string | null>();
+        let hasNull = false;
+
+        items.forEach(item => {
+            const val = getter(item);
+            if (val === null || val === undefined || String(val).trim() === '') {
+                hasNull = true;
+            } else {
+                uniqueValues.add(String(val).trim());
+            }
+        });
+
+        const sortedOptions = Array.from(uniqueValues).sort().map(val => ({ label: val as string, value: val }));
+        if (hasNull) {
+            sortedOptions.push({ label: 'No especificado (null)', value: 'null_value' });
+        }
+        return sortedOptions;
+    };
+
+    const uniqueComunas = useMemo(() => {
+        const comunas = new Set<string>();
+        campings.forEach(c => c.Comuna && comunas.add(c.Comuna));
+        routes.forEach(r => r.Comuna && comunas.add(r.Comuna));
+        return Array.from(comunas).sort().map(c => ({ label: c, value: c }));
+    }, [campings, routes]);
+
+    const ACCESIBILIDAD_OPTIONS = useMemo(() => generateOptions(routes, r => r.Accesibilidad), [routes]);
+    // The user requested Acceso from campings for the camping filter, but MapMain uses 'Accesibilidad' for Both. Let's provide routes' Accesibilidad for now, as it only filters routes in the 'Both' view.
+    const BANOS_OPTIONS = useMemo(() => generateOptions(campings, c => c['Servicios (Disponibilidad de Baños)']), [campings]);
+    const ELECTRICIDAD_OPTIONS = useMemo(() => generateOptions(campings, c => c.Electricidad), [campings]);
+    const DIFICULTAD_OPTIONS = useMemo(() => generateOptions(routes, r => r.difficulty), [routes]);
+    const TIEMPO_OPTIONS = useMemo(() => generateOptions(routes, r => r['Tiempo estimado']), [routes]);
+
+    // For distance, it might be better to keep predefined ranges or generate from actual distances
+    const DISTANCIA_OPTIONS = [
+        { label: '0-2 km', value: '0-2' }, { label: '2-5 km', value: '2-5' }, { label: '5+ km', value: '5+' }
+    ];
+
+    const renderFilterDropdown = (
+        id: string,
+        label: string,
+        icon: React.ReactNode,
+        value: string | null,
+        options: { label: string, value: string | null }[],
+        onSelect: (val: string | null) => void
+    ) => {
+        const isOpen = activeDropdown === id;
+
+        return (
+            <div className="relative">
+                <button
+                    onClick={() => setActiveDropdown(isOpen ? null : id)}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md transition-all border whitespace-nowrap shadow-sm text-[11px] font-bold ${(value && value !== 'all')
+                        ? 'bg-[#1a130f]/90 border-[#26a69a]/50 text-[#26a69a] shadow-[0_0_10px_rgba(38,166,154,0.2)] scale-105'
+                        : 'bg-[#2a1e16]/80 border-[#1a130f] text-[#d2c2b3] hover:bg-[#1a130f]/80 hover:border-[#26a69a]/40'
+                        }`}
+                >
+                    {icon}
+                    <span className="max-w-[100px] truncate">
+                        {(value && value !== 'all') ? options.find(o => o.value === value)?.label || value : label}
+                    </span>
+                    <ChevronDown size={14} className={`transition-transform duration-300 ${isOpen ? 'rotate-180' : ''} ${(value && value !== 'all') ? 'text-[#26a69a]' : 'text-[#d2c2b3]/70'}`} />
+                </button>
+
+                {isOpen && (
+                    <>
+                        <div
+                            className="fixed inset-0 z-40"
+                            onClick={() => setActiveDropdown(null)}
+                        />
+                        <div className="absolute top-full mt-3 left-0 w-64 bg-[#2a1e16]/95 backdrop-blur-md rounded-2xl shadow-2xl border border-[#1a130f] overflow-hidden z-[100] animate-in fade-in slide-in-from-top-4 duration-300">
+                            <div className="bg-[#1a130f]/60 px-4 py-2 border-b border-[#2a1e16]">
+                                <p className="text-[10px] font-black uppercase tracking-widest text-[#26a69a]">Seleccionar {label}</p>
+                            </div>
+                            <div className="max-h-72 overflow-y-auto custom-scrollbar p-1">
+                                <button
+                                    onClick={() => { onSelect('all'); setActiveDropdown(null); }}
+                                    className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 mb-0.5 ${value === 'all' || value === null
+                                        ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]'
+                                        : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'
+                                        }`}
+                                >
+                                    <div className={`w-2 h-2 rounded-full ${value === 'all' || value === null ? 'bg-[#26a69a]' : 'bg-[#d2c2b3] opacity-40'}`}></div>
+                                    Todos
+                                </button>
+                                <div className="h-px bg-[#1a130f] my-1 mx-2"></div>
+                                {options.map((opt) => (
+                                    <button
+                                        key={opt.value || 'null'}
+                                        onClick={() => { onSelect(opt.value); setActiveDropdown(null); }}
+                                        className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 mb-0.5 last:mb-0 ${value === opt.value
+                                            ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]'
+                                            : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'
+                                            }`}
+                                    >
+                                        <div className={`w-2 h-2 rounded-full ${value === opt.value ? 'bg-[#26a69a]' : 'bg-[#26a69a] opacity-0 group-hover:opacity-100'}`}></div>
+                                        {opt.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </>
+                )}
+            </div>
+        );
+    };
+
+    return (
+        <div className="w-screen h-screen relative">
+            <Map
+                {...viewState}
+                ref={mapRef}
+                onMove={evt => setViewState(evt.viewState)}
+                onMoveEnd={handleMoveEnd}
+                onClick={onMapClick}
+                onMouseEnter={onMouseEnter}
+                onMouseLeave={onMouseLeave}
+                cursor={cursor}
+                interactiveLayerIds={interactiveLayerIds}
+                style={MAP_CONTAINER_STYLE}
+                mapStyle={MAP_STYLES[basemapType]}
+                padding={mapPadding}
+            >
+                {/* User Location Marker */}
+                {userLat && userLon && (
+                    <Marker longitude={userLon} latitude={userLat} anchor="center">
+                        <div className="w-4 h-4 bg-blue-500 rounded-full border-2 border-white shadow-lg animate-pulse"></div>
+                    </Marker>
+                )}
+
+                {/* Chile Regions Layer */}
+                <Source
+                    id="chile-regions-source"
+                    type="geojson"
+                    data="https://raw.githubusercontent.com/caracena/chile-geojson/master/regiones.json"
+                >
+                    <Layer
+                        id="chile-regions-layer"
+                        type="line"
+                        paint={{
+                            'line-color': '#ffffff',
+                            'line-width': 1.5,
+                            'line-opacity': 0.6
+                        }}
+                    />
+                    {selectedRegion && (
+                        <Layer
+                            id="chile-regions-highlight"
+                            type="line"
+                            filter={['==', ['get', 'Region'], selectedRegionFullName]}
+                            paint={{
+                                'line-color': '#10b981',
+                                'line-width': 4,
+                                'line-opacity': 1
+                            }}
+                        />
+                    )}
+                </Source>
+
+                {/* National Parks Layer - Only show highlighted selected park from DB */}
+                {selectedParkForDetails && (
+                    <Source id="parks-source" type="geojson" data={{
+                        type: 'FeatureCollection',
+                        features: [{
+                            type: 'Feature',
+                            geometry: selectedParkForDetails.geom,
+                            properties: { ...selectedParkForDetails }
+                        }]
+                    }}>
+                        <Layer
+                            id="parks-fill"
+                            type="fill"
+                            paint={{
+                                'fill-color': '#34d399', // Lighter green (emerald-400)
+                                'fill-opacity': 0.25
+                            }}
+                        />
+                        <Layer
+                            id="parks-outline-outer"
+                            type="line"
+                            paint={{
+                                'line-color': '#047857', // High contrast emerald-700
+                                'line-width': 10,
+                                'line-opacity': 0.8
+                            }}
+                        />
+                        <Layer
+                            id="parks-outline-inner"
+                            type="line"
+                            paint={{
+                                'line-color': '#10b981', // emerald-500
+                                'line-width': 5,
+                                'line-opacity': 1
+                            }}
+                        />
+                    </Source>
+                )}
+
+                {/* Main Cities Layer */}
+                <Source id="cities-source" type="geojson" data={citiesData as any}>
+                    <Layer
+                        id="cities-labels"
+                        type="symbol"
+                        layout={{
+                            'text-field': ['get', 'name'],
+                            'text-size': [
+                                'interpolate', ['linear'], ['zoom'],
+                                5, 10,
+                                10, 14
+                            ],
+                            'text-offset': [0, 0.5],
+                            'text-anchor': 'top',
+                            'text-allow-overlap': false,
+                            'text-ignore-placement': false
+                        }}
+                        paint={{
+                            'text-color': '#ffffff',
+                            'text-halo-color': 'rgba(0, 0, 0, 0.8)',
+                            'text-halo-width': 2
+                        }}
+                    />
+                </Source>
+                {/* Render Routes */}
+                {showRoutes && (
+                    <Source id="routes-source" type="geojson" data={routesGeoJSON as any}>
+                        {/* Hidden wider hit-box for easier clicking */}
+                        <Layer
+                            id="routes-hit"
+                            type="line"
+                            paint={{
+                                'line-width': 20,
+                                'line-color': 'rgba(0,0,0,0)'
+                            }}
+                        />
+                        <Layer
+                            id="routes"
+                            type="line"
+                            filter={['!=', ['get', 'isSelected'], true]}
+                            paint={{
+                                'line-width': 4,
+                                'line-color': [
+                                    'match',
+                                    ['get', 'difficulty'],
+                                    'Fácil', '#22c55e',
+                                    'Media', '#eab308',
+                                    'Difícil', '#ef4444',
+                                    'Experto', '#a855f7',
+                                    '#888888' // default
+                                ]
+                            }}
+                        />
+                        {/* Highlights for Routes inside a Park */}
+                        <Layer
+                            id="routes-in-park-glow"
+                            type="line"
+                            filter={['==', ['get', 'inPark'], true]}
+                            paint={{
+                                'line-width': 8,
+                                'line-color': '#ffffff',
+                                'line-opacity': 0.7,
+                                'line-blur': 4
+                            }}
+                        />
+                        <Layer
+                            id="routes-selected"
+                            type="line"
+                            filter={['==', ['get', 'isSelected'], true]}
+                            paint={{
+                                'line-width': 4,
+                                'line-color': '#166534' // emerald-800
+                            }}
+                        />
+                        <Layer
+                            id="routes-selected-border"
+                            type="line"
+                            filter={['==', ['get', 'isSelected'], true]}
+                            paint={{
+                                'line-width': 6,
+                                'line-color': '#9ca3af', // gray-400
+                                'line-dasharray': [2, 2]
+                            }}
+                        />
+                    </Source>
+                )}
+
+                {/* Render Campings as Markers or Clusters */}
+                {showCampings && clusters.map(cluster => {
+                    const [longitude, latitude] = cluster.geometry.coordinates;
+                    const {
+                        cluster: isCluster,
+                        point_count: pointCount
+                    } = cluster.properties as any;
+
+                    if (isCluster) {
+                        return (
+                            <Marker
+                                key={`cluster-${cluster.id}`}
+                                longitude={longitude}
+                                latitude={latitude}
+                                anchor="center"
+                                onClick={e => {
+                                    e.originalEvent.stopPropagation();
+                                    const expansionZoom = Math.min(
+                                        supercluster?.getClusterExpansionZoom(cluster.id as number) || viewState.zoom + 2,
+                                        20
+                                    );
+                                    mapRef.current?.flyTo({
+                                        center: [longitude, latitude],
+                                        zoom: expansionZoom,
+                                        speed: 1
+                                    });
+                                }}
+                            >
+                                <div className="flex items-center justify-center cursor-pointer group">
+                                    <div className="bg-red-600 px-3 py-1.5 rounded-full shadow-2xl border-2 border-white flex items-center gap-1.5 transform transition-all group-hover:scale-110 group-hover:bg-red-500">
+                                        <Tent size={14} className="text-white" />
+                                        <span className="text-white text-xs font-black leading-none">{pointCount}</span>
+                                    </div>
+                                </div>
+                            </Marker>
+                        );
+                    }
+
+                    const camp = cluster.properties.camping;
+                    return (
+                        <Marker
+                            key={camp.id}
+                            longitude={longitude}
+                            latitude={latitude}
+                            anchor="bottom"
+                            onClick={e => {
+                                e.originalEvent.stopPropagation();
+                                flyToLocation({ ...camp, type: 'camping' });
+                            }}
+                        >
+                            <div className="flex flex-col items-center group cursor-pointer">
+                                <div className="bg-red-600 p-2 rounded-full shadow-lg border-2 border-white transform transition-transform group-hover:scale-125 group-hover:bg-red-500">
+                                    <Tent size={16} className="text-white" />
+                                </div>
+                                <span className="mt-1 px-2 py-0.5 bg-gray-900/80 backdrop-blur-sm text-white text-[10px] font-bold rounded shadow-md opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                                    {camp.Nombre || camp.name}
+                                </span>
+                            </div>
+                        </Marker>
+                    );
+                })}
+            </Map>
+
+            {/* Sidebar Controls */}
+            <div className={`absolute top-1/2 -translate-y-1/2 flex flex-col items-center gap-4 z-20 transition-all duration-300 ease-in-out ${selectedCamping || selectedRoute || selectedParkForDetails ? 'left-[416px]' : 'left-4'}`}>
+
+                {/* Independent Pudu Emblem Button */}
+                <button
+                    onClick={() => setIsParksModalOpen(true)}
+                    className="relative w-24 h-24 mb-2 transition-all duration-300 hover:scale-110 hover:-translate-y-1 drop-shadow-[0_10px_15px_rgba(38,166,154,0.4)] hover:drop-shadow-[0_20px_25px_rgba(38,166,154,0.6)] flex items-center justify-center shrink-0"
+                    title="Explorar Parques Nacionales"
+                >
+                    <img src="/pudu_transparent.png" alt="Parques Nacionales" className="w-full h-full object-contain" />
+                </button>
+
+                <div className="flex flex-col gap-3 ml-2">
+                    <button
+                        onClick={() => setShowCampings(!showCampings)}
+                        className={`p-3 rounded-full backdrop-blur-md transition-all duration-300 border shadow-lg ${showCampings ? 'bg-[#1a130f]/90 text-[#26a69a] border-[#26a69a]/50 shadow-[0_0_15px_rgba(38,166,154,0.3)] scale-110' : 'bg-[#2a1e16]/80 text-[#d2c2b3] border-[#1a130f] hover:bg-[#1a130f]/80 hover:text-[#26a69a]'}`}
+                        title={showCampings ? "Ocultar Campings" : "Mostrar Campings"}
+                    >
+                        <Tent size={24} className={showCampings ? "fill-[rgba(38,166,154,0.2)]" : ""} />
+                    </button>
+                    <button
+                        onClick={() => setShowRoutes(!showRoutes)}
+                        className={`p-3 rounded-full backdrop-blur-md transition-all duration-300 border shadow-lg ${showRoutes ? 'bg-[#1a130f]/90 text-[#26a69a] border-[#26a69a]/50 shadow-[0_0_15px_rgba(38,166,154,0.3)] scale-110' : 'bg-[#2a1e16]/80 text-[#d2c2b3] border-[#1a130f] hover:bg-[#1a130f]/80 hover:text-[#26a69a]'}`}
+                        title={showRoutes ? "Ocultar Rutas" : "Mostrar Rutas"}
+                    >
+                        <RouteIcon size={24} className={showRoutes ? "stroke-[2.5px]" : ""} />
+                    </button>
+                    <button
+                        onClick={() => setBasemapType(basemapType === 'satellite' ? 'streets' : 'satellite')}
+                        className={`p-3 rounded-full backdrop-blur-md transition-all duration-300 border shadow-lg bg-[#2a1e16]/80 text-[#d2c2b3] border-[#1a130f] hover:bg-[#1a130f]/80 hover:text-[#26a69a] hover:border-[#26a69a]/40`}
+                        title="Cambiar Mapa Base"
+                    >
+                        <Layers size={24} />
+                    </button>
+                </div>
+            </div>
+
+            {/* Detailed View Sidebars */}
+            {selectedCamping && (
+                <CampingDetails
+                    camping={selectedCamping}
+                    onClose={() => setSelectedCamping(null)}
+                />
+            )}
+
+            {selectedRoute && (
+                <RouteDetails
+                    route={selectedRoute}
+                    onClose={() => {
+                        setSelectedRoute(null);
+                        if (selectedParkForDetails) {
+                            setIsParkDetailsMinimized(false);
+                        }
+                    }}
+                />
+            )}
+
+            {/* Top Bar with Search */}
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 w-full max-w-md px-4 z-20">
+                <div className="bg-[#2a1e16]/80 backdrop-blur-md rounded-full shadow-lg flex items-center p-2.5 border border-[#1a130f]">
+                    <Tent className="text-[#26a69a] ml-2 mr-2" />
+                    <input
+                        type="text"
+                        placeholder="Buscar camping, ruta o parque..."
+                        className="bg-transparent border-none outline-none flex-grow text-[#d2c2b3] placeholder-[#d2c2b3]/60 font-medium text-sm"
+                        value={searchQuery}
+                        onChange={(e) => handleSearch(e.target.value)}
+                    />
+                    {isSearching ? (
+                        <div className="w-4 h-4 border-2 border-[#26a69a] border-t-transparent rounded-full animate-spin mr-2"></div>
+                    ) : (
+                        <div className="w-4 mr-2"></div>
+                    )}
+                </div>
+
+                {/* Advanced Filters Sub-bar */}
+                <div className="mt-2 flex gap-2 pb-1 relative flex-wrap">
+
+                    {/* Ambos activados (Campings y Rutas) */}
+                    {showCampings && showRoutes && (
+                        <>
+                            {renderFilterDropdown(
+                                'region', 'Región', <MapPin size={14} className={selectedRegion ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
+                                selectedRegion, CHILE_REGIONS.map(r => ({ label: r.name, value: r.name })),
+                                (val) => handleRegionSelect(CHILE_REGIONS.find(r => r.name === val) || null)
+                            )}
+                            {renderFilterDropdown(
+                                'comuna', 'Comuna', <MapPin size={14} className={comunaFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
+                                comunaFilter, uniqueComunas, (val) => setComunaFilter(val || 'all')
+                            )}
+                            {renderFilterDropdown(
+                                'accesibilidad', 'Accesibilidad', <Tent size={14} className={accesibilidadFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
+                                accesibilidadFilter, ACCESIBILIDAD_OPTIONS, (val) => setAccesibilidadFilter(val || 'all')
+                            )}
+                        </>
+                    )}
+
+                    {/* Solo Campings */}
+                    {showCampings && !showRoutes && (
+                        <>
+                            {renderFilterDropdown(
+                                'banos', 'Baños', <Tent size={14} className={banosFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
+                                banosFilter, BANOS_OPTIONS, (val) => setBanosFilter(val || 'all')
+                            )}
+                            {renderFilterDropdown(
+                                'electricidad', 'Electricidad', <Tent size={14} className={electricidadFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
+                                electricidadFilter, ELECTRICIDAD_OPTIONS, (val) => setElectricidadFilter(val || 'all')
+                            )}
+                        </>
+                    )}
+
+                    {/* Solo Rutas */}
+                    {!showCampings && showRoutes && (
+                        <>
+                            {renderFilterDropdown(
+                                'dificultad', 'Dificultad', <Signal size={14} className={difficultyFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
+                                difficultyFilter, DIFICULTAD_OPTIONS, (val) => setDifficultyFilter(val || 'all')
+                            )}
+                            {renderFilterDropdown(
+                                'distancia', 'Distancia', <RouteIcon size={14} className={distanciaFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
+                                distanciaFilter, DISTANCIA_OPTIONS, (val) => setDistanciaFilter(val || 'all')
+                            )}
+                            {renderFilterDropdown(
+                                'tiempo', 'Tiempo Est.', <RouteIcon size={14} className={tiempoFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
+                                tiempoFilter, TIEMPO_OPTIONS, (val) => setTiempoFilter(val || 'all')
+                            )}
+                        </>
+                    )}
+
+                </div>
+
+                {/* Search Results Dropdown */}
+                {searchResults.length > 0 && (
+                    <div className="mt-2 bg-white/95 backdrop-blur rounded-xl shadow-xl border border-gray-100 overflow-hidden max-h-60 overflow-y-auto">
+                        {searchResults.map((item) => (
+                            <button
+                                key={item.id}
+                                className="w-full text-left px-4 py-3 hover:bg-emerald-50 flex items-center gap-3 border-b border-gray-100 last:border-0 transition-colors"
+                                onClick={() => flyToLocation(item)}
+                            >
+                                {item.type === 'camping' ? (
+                                    <div className="bg-red-100 p-2 rounded-full">
+                                        <Tent size={16} className="fill-red-600 text-white" strokeWidth={2} />
+                                    </div>
+                                ) : (
+                                    <div className="bg-blue-100 p-2 rounded-full">
+                                        <Crosshair size={16} className="text-blue-600" />
+                                    </div>
+                                )}
+                                <div>
+                                    <p className="font-bold text-gray-800 text-sm">{item.Nombre || item.name}</p>
+                                    <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">
+                                        {item.type === 'camping' ? 'Camping' : 'Ruta'}
+                                    </p>
+                                </div>
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            <ParksModal
+                isOpen={isParksModalOpen}
+                onClose={() => setIsParksModalOpen(false)}
+                protectedAreas={protectedAreas}
+                onSelectArea={(area) => {
+                    setIsParksModalOpen(false);
+                    flyToLocation({ ...area, type: 'park' }); // Still uses park details view
+                }}
+            />
+
+            {selectedParkForDetails && !isParkDetailsMinimized && (
+                <ParkDetails
+                    park={selectedParkForDetails}
+                    onClose={() => {
+                        setSelectedParkForDetails(null);
+                        setIsParkDetailsMinimized(false);
+                    }}
+                />
+            )}
+
+            {selectedParkForDetails && isParkDetailsMinimized && (
+                <div className="absolute top-24 left-4 z-40">
+                    <button
+                        onClick={() => {
+                            setIsParkDetailsMinimized(false);
+                            setSelectedRoute(null);
+                        }}
+                        className="bg-white/95 backdrop-blur shadow-2xl border-[3px] border-emerald-500 rounded-full py-3 px-6 flex items-center gap-3 hover:bg-emerald-50 transition-all text-emerald-700 font-bold hover:scale-105"
+                    >
+                        <Trees size={24} />
+                        <span className="text-base">Volver a Parque {selectedParkForDetails.Nombre || selectedParkForDetails.name}</span>
+                    </button>
+                </div>
+            )}
+
+            {/* Logout Button */}
+            <button
+                className="absolute top-4 right-4 p-2 bg-white/90 backdrop-blur rounded-lg shadow-lg hover:bg-red-50 text-red-600 transition-colors z-10 flex items-center gap-2 text-sm font-medium"
+                onClick={onLogout}
+            >
+                <LogOut size={16} />
+            </button>
+
+            {/* Geolocate Button */}
+            <button
+                className="absolute bottom-6 right-6 p-3 bg-white rounded-full shadow-lg hover:bg-gray-50 transition-colors z-10"
+                onClick={() => {
+                    if (userLat && userLon && mapRef.current) {
+                        mapRef.current.flyTo({ center: [userLon, userLat], zoom: 14 });
+                    }
+                }}
+                title="Find my location"
+            >
+                <Crosshair className={userLat ? "text-blue-600" : "text-gray-400"} />
+            </button>
+        </div >
+    );
+}
