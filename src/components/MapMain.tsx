@@ -46,17 +46,29 @@ const MAP_STYLES: Record<string, any> = {
         },
         layers: [{ id: 'satellite-layer', type: 'raster', source: 'raster-tiles', minzoom: 0, maxzoom: 22 }]
     },
-    streets: {
+    opentopomap: {
         version: 8,
         sources: {
-            'osm-tiles': {
+            'opentopomap-tiles': {
+                type: 'raster',
+                tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap (CC-BY-SA)'
+            }
+        },
+        layers: [{ id: 'opentopomap-layer', type: 'raster', source: 'opentopomap-tiles', minzoom: 0, maxzoom: 17 }]
+    },
+    openmaptiles: {
+        version: 8,
+        sources: {
+            'openmaptiles-tiles': {
                 type: 'raster',
                 tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
                 tileSize: 256,
                 attribution: '&copy; OpenStreetMap contributors'
             }
         },
-        layers: [{ id: 'osm-layer', type: 'raster', source: 'osm-tiles', minzoom: 0, maxzoom: 19 }]
+        layers: [{ id: 'openmaptiles-layer', type: 'raster', source: 'openmaptiles-tiles', minzoom: 0, maxzoom: 19 }]
     }
 };
 
@@ -101,7 +113,8 @@ export function MapMain({ onLogout }: MapMainProps) {
     // Sidebar States
     const [showCampings, setShowCampings] = useState(true);
     const [showRoutes, setShowRoutes] = useState(true);
-    const [basemapType, setBasemapType] = useState<'satellite' | 'streets'>('satellite');
+    const [basemapType, setBasemapType] = useState<'satellite' | 'opentopomap' | 'openmaptiles'>('satellite');
+    const [showBasemapMenu, setShowBasemapMenu] = useState(false);
 
     // Advanced Filters Selectors
     const [difficultyFilter, setDifficultyFilter] = useState<string>('all');
@@ -890,13 +903,49 @@ export function MapMain({ onLogout }: MapMainProps) {
                     >
                         <RouteIcon size={24} className={showRoutes ? "stroke-[2.5px]" : ""} />
                     </button>
-                    <button
-                        onClick={() => setBasemapType(basemapType === 'satellite' ? 'streets' : 'satellite')}
-                        className={`p-3 rounded-full backdrop-blur-md transition-all duration-300 border shadow-lg bg-[#2a1e16]/80 text-[#d2c2b3] border-[#1a130f] hover:bg-[#1a130f]/80 hover:text-[#26a69a] hover:border-[#26a69a]/40`}
-                        title="Cambiar Mapa Base"
-                    >
-                        <Layers size={24} />
-                    </button>
+                    <div className="relative">
+                        <button
+                            onClick={() => setShowBasemapMenu(!showBasemapMenu)}
+                            className={`p-3 rounded-full backdrop-blur-md transition-all duration-300 border shadow-lg bg-[#2a1e16]/80 text-[#d2c2b3] border-[#1a130f] hover:bg-[#1a130f]/80 hover:text-[#26a69a] hover:border-[#26a69a]/40 ${showBasemapMenu ? 'bg-[#1a130f]/90 text-[#26a69a] border-[#26a69a]/50 shadow-[0_0_15px_rgba(38,166,154,0.3)] scale-110' : ''}`}
+                            title="Mapas Base"
+                        >
+                            <Layers size={24} />
+                        </button>
+
+                        {showBasemapMenu && (
+                            <>
+                                <div className="fixed inset-0 z-40" onClick={() => setShowBasemapMenu(false)} />
+                                <div className="absolute left-[120%] top-0 w-48 bg-[#2a1e16]/95 backdrop-blur-md rounded-2xl shadow-2xl border border-[#1a130f] flex flex-col overflow-hidden z-[100] animate-in fade-in slide-in-from-left-4 duration-300">
+                                    <div className="bg-[#1a130f]/60 px-4 py-3 border-b border-[#2a1e16]">
+                                        <p className="text-[10px] font-black uppercase tracking-widest text-[#26a69a]">Tipo de Mapa</p>
+                                    </div>
+                                    <div className="p-2 flex flex-col gap-1">
+                                        <button
+                                            onClick={() => { setBasemapType('satellite'); setShowBasemapMenu(false); }}
+                                            className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 ${basemapType === 'satellite' ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]' : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'}`}
+                                        >
+                                            <div className={`w-2 h-2 rounded-full ${basemapType === 'satellite' ? 'bg-[#26a69a]' : 'bg-[#26a69a] opacity-0 group-hover:opacity-100'}`}></div>
+                                            Satélite
+                                        </button>
+                                        <button
+                                            onClick={() => { setBasemapType('opentopomap'); setShowBasemapMenu(false); }}
+                                            className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 ${basemapType === 'opentopomap' ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]' : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'}`}
+                                        >
+                                            <div className={`w-2 h-2 rounded-full ${basemapType === 'opentopomap' ? 'bg-[#26a69a]' : 'bg-[#26a69a] opacity-0 group-hover:opacity-100'}`}></div>
+                                            OpenTopoMap
+                                        </button>
+                                        <button
+                                            onClick={() => { setBasemapType('openmaptiles'); setShowBasemapMenu(false); }}
+                                            className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 ${basemapType === 'openmaptiles' ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]' : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'}`}
+                                        >
+                                            <div className={`w-2 h-2 rounded-full ${basemapType === 'openmaptiles' ? 'bg-[#26a69a]' : 'bg-[#26a69a] opacity-0 group-hover:opacity-100'}`}></div>
+                                            OpenMapTiles
+                                        </button>
+                                    </div>
+                                </div>
+                            </>
+                        )}
+                    </div>
                 </div>
             </div>
 
