@@ -65,13 +65,12 @@ export function ParkDetails({ park, onClose }: ParkDetailsProps) {
             className={`
                 absolute z-30 flex flex-col overflow-hidden shadow-2xl transition-all duration-300 ease-in-out bg-[#Ece5d3] text-[#36271c]
                 
-                /* Mobile (Bottom Sheet) — borde verde parque */
+                /* Borde verde parque — mobile y desktop */
                 border-[3px] border-[#2D5A27]
                 bottom-[80px] left-2 right-2 rounded-[35px] max-h-[75vh] h-auto
                 ${isMinimizedMobile ? 'translate-y-[calc(100%-100px)] opacity-30 md:opacity-100' : 'translate-y-0 opacity-100'}
                 
-                /* Desktop (Floating Left Panel) — borde blanco sutil */
-                md:border-2 md:border-white/40
+                /* Desktop (Floating Left Panel) */
                 md:top-6 md:bottom-[120px] md:left-[20px] md:right-auto md:w-[350px] md:max-h-none md:h-auto 
                 md:translate-y-0
             `}
