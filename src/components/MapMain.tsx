@@ -648,9 +648,16 @@ export function MapMain({ onLogout }: MapMainProps) {
         icon: React.ReactNode,
         value: string | null,
         options: { label: string, value: string | null }[],
-        onSelect: (val: string | null) => void
+        onSelect: (val: string | null) => void,
+        mobileAlign: 'left' | 'right' | 'center' = 'left'
     ) => {
         const isOpen = activeDropdown === id;
+
+        // Posición del panel en mobile según su lugar en la barra
+        const mobilePos =
+            mobileAlign === 'right' ? 'right-0 md:right-auto md:left-0' :
+                mobileAlign === 'center' ? 'left-1/2 -translate-x-1/2 md:translate-x-0 md:left-0' :
+                    'left-0'; // 'left' default
 
         return (
             <div className="relative">
@@ -674,7 +681,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                             className="fixed inset-0 z-40"
                             onClick={() => setActiveDropdown(null)}
                         />
-                        <div className="absolute top-full mt-1 md:mt-3 right-0 md:right-auto md:left-0 w-52 md:w-64 max-w-[calc(100vw-16px)] bg-[#2a1e16]/95 backdrop-blur-md rounded-2xl shadow-2xl border border-[#1a130f] overflow-hidden z-[100] animate-in fade-in slide-in-from-top-4 duration-300">
+                        <div className={`absolute top-full mt-1 md:mt-3 ${mobilePos} w-52 md:w-64 max-w-[calc(100vw-16px)] bg-[#2a1e16]/95 backdrop-blur-md rounded-2xl shadow-2xl border border-[#1a130f] overflow-hidden z-[100] animate-in fade-in slide-in-from-top-4 duration-300`}>
                             <div className="bg-[#1a130f]/60 px-4 py-2 border-b border-[#2a1e16]">
                                 <p className="text-[10px] font-black uppercase tracking-widest text-[#26a69a]">Seleccionar {label}</p>
                             </div>
@@ -1072,15 +1079,18 @@ export function MapMain({ onLogout }: MapMainProps) {
                             {renderFilterDropdown(
                                 'region', 'Región', <MapPin size={14} className={selectedRegion ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
                                 selectedRegion, CHILE_REGIONS.map(r => ({ label: r.name, value: r.name })),
-                                (val) => handleRegionSelect(CHILE_REGIONS.find(r => r.name === val) || null)
+                                (val) => handleRegionSelect(CHILE_REGIONS.find(r => r.name === val) || null),
+                                'left'
                             )}
                             {renderFilterDropdown(
                                 'comuna', 'Comuna', <MapPin size={14} className={comunaFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
-                                comunaFilter, uniqueComunas, (val) => setComunaFilter(val || 'all')
+                                comunaFilter, uniqueComunas, (val) => setComunaFilter(val || 'all'),
+                                'center'
                             )}
                             {renderFilterDropdown(
                                 'accesibilidad', 'Accesibilidad', <Tent size={14} className={accesibilidadFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
-                                accesibilidadFilter, ACCESIBILIDAD_OPTIONS, (val) => setAccesibilidadFilter(val || 'all')
+                                accesibilidadFilter, ACCESIBILIDAD_OPTIONS, (val) => setAccesibilidadFilter(val || 'all'),
+                                'right'
                             )}
                         </>
                     )}
@@ -1090,11 +1100,13 @@ export function MapMain({ onLogout }: MapMainProps) {
                         <>
                             {renderFilterDropdown(
                                 'banos', 'Baños', <Tent size={14} className={banosFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
-                                banosFilter, BANOS_OPTIONS, (val) => setBanosFilter(val || 'all')
+                                banosFilter, BANOS_OPTIONS, (val) => setBanosFilter(val || 'all'),
+                                'left'
                             )}
                             {renderFilterDropdown(
                                 'electricidad', 'Electricidad', <Tent size={14} className={electricidadFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
-                                electricidadFilter, ELECTRICIDAD_OPTIONS, (val) => setElectricidadFilter(val || 'all')
+                                electricidadFilter, ELECTRICIDAD_OPTIONS, (val) => setElectricidadFilter(val || 'all'),
+                                'right'
                             )}
                         </>
                     )}
@@ -1104,15 +1116,18 @@ export function MapMain({ onLogout }: MapMainProps) {
                         <>
                             {renderFilterDropdown(
                                 'dificultad', 'Dificultad', <Signal size={14} className={difficultyFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
-                                difficultyFilter, DIFICULTAD_OPTIONS, (val) => setDifficultyFilter(val || 'all')
+                                difficultyFilter, DIFICULTAD_OPTIONS, (val) => setDifficultyFilter(val || 'all'),
+                                'left'
                             )}
                             {renderFilterDropdown(
                                 'distancia', 'Distancia', <RouteIcon size={14} className={distanciaFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
-                                distanciaFilter, DISTANCIA_OPTIONS, (val) => setDistanciaFilter(val || 'all')
+                                distanciaFilter, DISTANCIA_OPTIONS, (val) => setDistanciaFilter(val || 'all'),
+                                'center'
                             )}
                             {renderFilterDropdown(
                                 'tiempo', 'Tiempo Est.', <RouteIcon size={14} className={tiempoFilter !== 'all' ? 'text-[#26a69a]' : 'text-[#26a69a] opacity-80'} />,
-                                tiempoFilter, TIEMPO_OPTIONS, (val) => setTiempoFilter(val || 'all')
+                                tiempoFilter, TIEMPO_OPTIONS, (val) => setTiempoFilter(val || 'all'),
+                                'right'
                             )}
                         </>
                     )}
