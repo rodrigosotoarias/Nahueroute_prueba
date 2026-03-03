@@ -267,24 +267,34 @@ export function MapMain({ onLogout }: MapMainProps) {
         };
     }, [routes, selectedRoute, showCampings, showRoutes, comunaFilter, accesibilidadFilter, difficultyFilter, tiempoFilter, distanciaFilter, selectedParkForDetails]);
 
-    // Midpoints de rutas filtradas para iconos en el mapa
-    const routeMidpoints = useMemo(() => {
+    // Puntos de rutas (midpoints) para clustering — mismo patrón que campings
+    const routePoints = useMemo(() => {
         if (!showRoutes) return [];
-        return (routesGeoJSON.features as any[]).map(feature => {
+        return (routesGeoJSON.features as any[]).flatMap(feature => {
             const coords = feature.geometry?.coordinates;
-            if (!coords || coords.length === 0) return null;
+            if (!coords || coords.length === 0) return [];
             let midCoord: [number, number];
             if (feature.geometry.type === 'LineString') {
                 midCoord = coords[Math.floor(coords.length / 2)];
             } else if (feature.geometry.type === 'MultiLineString') {
-                // Tomar segmento del medio
-                const flat = coords.flat();
+                const flat = (coords as [number, number][][]).flat();
                 midCoord = flat[Math.floor(flat.length / 2)];
             } else {
-                return null;
+                return [];
             }
-            return { coord: midCoord, route: feature.properties };
-        }).filter(Boolean) as { coord: [number, number]; route: any }[];
+            return [{
+                type: 'Feature' as const,
+                properties: {
+                    cluster: false,
+                    routeId: feature.properties.id,
+                    route: feature.properties
+                },
+                geometry: {
+                    type: 'Point' as const,
+                    coordinates: midCoord
+                }
+            }];
+        });
     }, [routesGeoJSON, showRoutes]);
 
     const filteredCampings = campings.filter(c => {
@@ -339,6 +349,14 @@ export function MapMain({ onLogout }: MapMainProps) {
         bounds: bounds || undefined,
         zoom: viewState.zoom,
         options: { radius: 75, maxZoom: 20 }
+    });
+
+    // Clustering para rutas (por sus midpoints)
+    const { clusters: routeClusters, supercluster: routeSupercluster } = useSupercluster({
+        points: routePoints,
+        bounds: bounds || undefined,
+        zoom: viewState.zoom,
+        options: { radius: 60, maxZoom: 16 }
     });
 
     // Update bounds whenever the map moved or zoomed
@@ -976,29 +994,61 @@ export function MapMain({ onLogout }: MapMainProps) {
                     );
                 })}
 
-                {/* Iconos en midpoint de cada ruta filtrada */}
-                {showRoutes && routeMidpoints.map((mid, i) => (
-                    <Marker
-                        key={`route-mid-${mid.route.id ?? i}`}
-                        longitude={mid.coord[0]}
-                        latitude={mid.coord[1]}
-                        anchor="center"
-                        onClick={e => {
-                            e.originalEvent.stopPropagation();
-                            const fullRoute = routes.find(r => r.id === mid.route.id);
-                            if (fullRoute) flyToLocation({ ...fullRoute, type: 'route' });
-                        }}
-                    >
-                        <div className="flex flex-col items-center group cursor-pointer">
-                            <div className={`p-1.5 rounded-full shadow-lg border-2 border-white/80 transform transition-transform group-hover:scale-125 ${mid.route.isSelected
-                                    ? 'bg-[#2D5A27] scale-110 border-white'
-                                    : 'bg-[#BCA27F] group-hover:bg-[#a88d6a]'
-                                }`}>
-                                <RouteIcon size={13} className="text-white" />
+                {/* Iconos y clusters en midpoint de cada ruta filtrada */}
+                {showRoutes && routeClusters.map((cluster, i) => {
+                    const [longitude, latitude] = cluster.geometry.coordinates;
+                    const { cluster: isCluster, point_count: pointCount } = cluster.properties as any;
+
+                    if (isCluster) {
+                        return (
+                            <Marker
+                                key={`route-cluster-${cluster.id}`}
+                                longitude={longitude}
+                                latitude={latitude}
+                                anchor="center"
+                                onClick={e => {
+                                    e.originalEvent.stopPropagation();
+                                    const expansionZoom = Math.min(
+                                        routeSupercluster?.getClusterExpansionZoom(cluster.id as number) || viewState.zoom + 2,
+                                        20
+                                    );
+                                    mapRef.current?.flyTo({ center: [longitude, latitude], zoom: expansionZoom, speed: 1 });
+                                }}
+                            >
+                                <div className="flex items-center justify-center cursor-pointer group">
+                                    <div className="bg-[#BCA27F] px-3 py-1.5 rounded-full shadow-2xl border-2 border-white flex items-center gap-1.5 transform transition-all group-hover:scale-110 group-hover:bg-[#a88d6a]">
+                                        <RouteIcon size={14} className="text-white" />
+                                        <span className="text-white text-xs font-black leading-none">{pointCount}</span>
+                                    </div>
+                                </div>
+                            </Marker>
+                        );
+                    }
+
+                    const route = cluster.properties.route;
+                    // Ocultar icono si la ruta está seleccionada
+                    if (route.isSelected) return null;
+
+                    return (
+                        <Marker
+                            key={`route-mid-${route.id ?? i}`}
+                            longitude={longitude}
+                            latitude={latitude}
+                            anchor="center"
+                            onClick={e => {
+                                e.originalEvent.stopPropagation();
+                                const fullRoute = routes.find(r => r.id === route.id);
+                                if (fullRoute) flyToLocation({ ...fullRoute, type: 'route' });
+                            }}
+                        >
+                            <div className="flex flex-col items-center group cursor-pointer">
+                                <div className="p-1.5 rounded-full shadow-lg border-2 border-white/80 bg-[#BCA27F] transform transition-transform group-hover:scale-125 group-hover:bg-[#a88d6a]">
+                                    <RouteIcon size={13} className="text-white" />
+                                </div>
                             </div>
-                        </div>
-                    </Marker>
-                ))}
+                        </Marker>
+                    );
+                })}
 
             </Map>
 
