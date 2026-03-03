@@ -36,11 +36,51 @@ export function ParkDetails({ park, onClose }: ParkDetailsProps) {
         setCurrentImageIndex((prev) => (prev - 1 + parkPhotos.length) % parkPhotos.length);
     };
 
+    // Mobile swipe states
+    const [isMinimizedMobile, setIsMinimizedMobile] = useState(false);
+    const [touchStartY, setTouchStartY] = useState(0);
+
+    const handleTouchStart = (e: React.TouchEvent) => {
+        setTouchStartY(e.touches[0].clientY);
+    };
+
+    const handleTouchMove = (e: React.TouchEvent) => {
+        const currentY = e.touches[0].clientY;
+        const diff = currentY - touchStartY;
+
+        if (diff > 50) {
+            setIsMinimizedMobile(true);
+        } else if (diff < -50) {
+            setIsMinimizedMobile(false);
+        }
+    };
 
     return (
-        <div className="absolute top-6 bottom-[120px] left-[20px] w-[350px] bg-[#Ece5d3] text-[#36271c] shadow-2xl z-30 flex flex-col rounded-[35px] overflow-hidden border-2 border-white/40">
+        <div
+            className={`
+                absolute z-30 flex flex-col overflow-hidden shadow-2xl transition-transform duration-300 ease-in-out bg-[#Ece5d3] text-[#36271c] border-2 border-white/40
+                
+                /* Mobile (Bottom Sheet) */
+                bottom-[80px] left-2 right-2 rounded-[35px] max-h-[75vh] h-auto
+                ${isMinimizedMobile ? 'translate-y-[calc(100%-100px)]' : 'translate-y-0'}
+                
+                /* Desktop (Floating Left Panel) */
+                md:top-6 md:bottom-[120px] md:left-[20px] md:right-auto md:w-[350px] md:max-h-none md:h-auto 
+                md:translate-y-0
+            `}
+        >
+            {/* Drag Handle (Mobile Only) */}
+            <div
+                className="w-full flex justify-center pt-3 pb-2 md:hidden absolute top-0 z-50 cursor-grab active:cursor-grabbing"
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onClick={() => setIsMinimizedMobile(!isMinimizedMobile)}
+            >
+                <div className="w-12 h-1.5 bg-white/80 rounded-full shadow-sm" />
+            </div>
+
             {/* Header with Image Carousel */}
-            <div className="relative h-[220px] w-full shrink-0 group">
+            <div className="relative h-[200px] md:h-[220px] w-full shrink-0 group">
                 {parkPhotos.length > 0 ? (
                     <>
                         <img
@@ -98,14 +138,14 @@ export function ParkDetails({ park, onClose }: ParkDetailsProps) {
                 </button>
 
                 <div className="absolute bottom-6 left-0 right-0 z-20 px-6 text-center">
-                    <h1 className="text-2xl font-bold leading-tight text-[#36271c] drop-shadow-sm">
+                    <h1 className="text-xl md:text-2xl font-bold leading-tight text-[#36271c] drop-shadow-sm">
                         {(park.displayName || park.nombre).replace('P.N.', '').trim()}
                     </h1>
                 </div>
             </div>
 
             {/* Content Scrollable Area */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar px-6 pb-6 pt-2 space-y-5 relative z-10">
+            <div className={`flex-1 overflow-y-auto custom-scrollbar px-6 pb-6 pt-2 space-y-5 relative z-10 ${isMinimizedMobile ? 'opacity-0 md:opacity-100' : 'opacity-100'} transition-opacity duration-300`}>
 
                 {/* Short Description */}
                 {(park['Descripción Corta'] || park['Descripción Corta'] !== '') && (

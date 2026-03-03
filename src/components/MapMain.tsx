@@ -69,6 +69,9 @@ const MAP_STYLES: Record<string, any> = {
             }
         },
         layers: [{ id: 'openmaptiles-layer', type: 'raster', source: 'openmaptiles-tiles', minzoom: 0, maxzoom: 19 }]
+    },
+    outdoor: {
+        uri: 'https://api.maptiler.com/maps/outdoor-v2/style.json?key=OpIi9ZULNHzrESv6T2vL'
     }
 };
 
@@ -76,7 +79,7 @@ const MAP_STYLES: Record<string, any> = {
 const MAP_CONTAINER_STYLE = { width: '100%', height: '100%' };
 const SIDEBAR_WIDTH = 350;
 const TOTAL_LEFT_OFFSET = 390; // 350px width + 40px margin
-const RIGHT_OFFSET = 250; // Extra right padding to push the map center to the left
+// const RIGHT_OFFSET = 250; // Extra right padding to push the map center to the left
 const MAP_SAFE_MARGIN = 40;
 
 interface MapMainProps {
@@ -113,7 +116,7 @@ export function MapMain({ onLogout }: MapMainProps) {
     // Sidebar States
     const [showCampings, setShowCampings] = useState(true);
     const [showRoutes, setShowRoutes] = useState(true);
-    const [basemapType, setBasemapType] = useState<'satellite' | 'opentopomap' | 'openmaptiles'>('satellite');
+    const [basemapType, setBasemapType] = useState<'outdoor' | 'satellite' | 'opentopomap' | 'openmaptiles'>('outdoor');
     const [showBasemapMenu, setShowBasemapMenu] = useState(false);
 
     // Advanced Filters Selectors
@@ -650,6 +653,38 @@ export function MapMain({ onLogout }: MapMainProps) {
         );
     };
 
+    const onMapLoad = (e: any) => {
+        const map = e.target;
+        // Only hide layers if we are using the outdoor vector style
+        if (basemapType !== 'outdoor') return;
+
+        const layers = map.getStyle().layers;
+        if (!layers) return;
+
+        layers.forEach((layer: any) => {
+            const id = layer.id.toLowerCase();
+
+            // Hide all labels, POIs, transit icons, house numbers, water names, road names, contour text
+            if (
+                id.includes('label') ||
+                id.includes('place') ||
+                id.includes('poi') ||
+                id.includes('transit') ||
+                id.includes('housenumber') ||
+                id.includes('waterway-name') ||
+                id.includes('road-name') ||
+                id.includes('contour')
+            ) {
+                // We mainly want to hide text/symbols, but contour lines also have text sometimes.
+                // Disabling the whole contour layer hides the lines too.
+                // Let's hide all symbol layers matching the above, and any layer explicitly named 'contour-text' or similar.
+                if (layer.type === 'symbol' || id.includes('contour-text') || id.includes('text')) {
+                    map.setLayoutProperty(layer.id, 'visibility', 'none');
+                }
+            }
+        });
+    };
+
     return (
         <div className="w-screen h-screen relative">
             <Map
@@ -660,10 +695,11 @@ export function MapMain({ onLogout }: MapMainProps) {
                 onClick={onMapClick}
                 onMouseEnter={onMouseEnter}
                 onMouseLeave={onMouseLeave}
+                onLoad={onMapLoad}
                 cursor={cursor}
                 interactiveLayerIds={interactiveLayerIds}
                 style={MAP_CONTAINER_STYLE}
-                mapStyle={MAP_STYLES[basemapType]}
+                mapStyle={MAP_STYLES[basemapType]?.uri || MAP_STYLES[basemapType]}
                 padding={mapPadding}
             >
                 {/* User Location Marker */}
@@ -922,18 +958,18 @@ export function MapMain({ onLogout }: MapMainProps) {
                                     </div>
                                     <div className="p-2 flex flex-col gap-1">
                                         <button
+                                            onClick={() => { setBasemapType('outdoor'); setShowBasemapMenu(false); }}
+                                            className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 ${basemapType === 'outdoor' ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]' : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'}`}
+                                        >
+                                            <div className={`w-2 h-2 rounded-full ${basemapType === 'outdoor' ? 'bg-[#26a69a]' : 'bg-[#26a69a] opacity-0 group-hover:opacity-100'}`}></div>
+                                            Outdoor (Limpio)
+                                        </button>
+                                        <button
                                             onClick={() => { setBasemapType('satellite'); setShowBasemapMenu(false); }}
                                             className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 ${basemapType === 'satellite' ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]' : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'}`}
                                         >
                                             <div className={`w-2 h-2 rounded-full ${basemapType === 'satellite' ? 'bg-[#26a69a]' : 'bg-[#26a69a] opacity-0 group-hover:opacity-100'}`}></div>
                                             Satélite
-                                        </button>
-                                        <button
-                                            onClick={() => { setBasemapType('opentopomap'); setShowBasemapMenu(false); }}
-                                            className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 ${basemapType === 'opentopomap' ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]' : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'}`}
-                                        >
-                                            <div className={`w-2 h-2 rounded-full ${basemapType === 'opentopomap' ? 'bg-[#26a69a]' : 'bg-[#26a69a] opacity-0 group-hover:opacity-100'}`}></div>
-                                            OpenTopoMap
                                         </button>
                                         <button
                                             onClick={() => { setBasemapType('openmaptiles'); setShowBasemapMenu(false); }}

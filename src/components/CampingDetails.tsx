@@ -1,4 +1,5 @@
 import { X, Star, Phone, Navigation, ShowerHead, Droplets, Flame, MapPin, Zap, MessageSquare, Home, Info, Share2, Globe, Calendar } from 'lucide-react';
+import { useState } from 'react';
 import { type Camping } from '../types';
 
 interface CampingDetailsProps {
@@ -11,10 +12,51 @@ export function CampingDetails({ camping, onClose }: CampingDetailsProps) {
     const rating = camping.Valoracion?.replace(',', '.') || camping.rating;
     const isPetFriendly = camping.Mascotas?.toLowerCase().includes('si') || camping["Pet-friendly"]?.toLowerCase().includes('si');
 
+    // Mobile swipe states
+    const [isMinimizedMobile, setIsMinimizedMobile] = useState(false);
+    const [touchStartY, setTouchStartY] = useState(0);
+
+    const handleTouchStart = (e: React.TouchEvent) => {
+        setTouchStartY(e.touches[0].clientY);
+    };
+
+    const handleTouchMove = (e: React.TouchEvent) => {
+        const currentY = e.touches[0].clientY;
+        const diff = currentY - touchStartY;
+
+        if (diff > 50) {
+            setIsMinimizedMobile(true);
+        } else if (diff < -50) {
+            setIsMinimizedMobile(false);
+        }
+    };
+
     return (
-        <div className="absolute top-6 bottom-[120px] left-[20px] w-[350px] bg-[#Ece5d3] text-[#36271c] shadow-2xl z-30 flex flex-col rounded-[35px] overflow-hidden border-2 border-white/40">
+        <div
+            className={`
+                absolute z-30 flex flex-col overflow-hidden shadow-2xl transition-transform duration-300 ease-in-out bg-[#Ece5d3] text-[#36271c] border-2 border-white/40
+                
+                /* Mobile (Bottom Sheet) */
+                bottom-[80px] left-2 right-2 rounded-[35px] max-h-[75vh] h-auto
+                ${isMinimizedMobile ? 'translate-y-[calc(100%-100px)]' : 'translate-y-0'}
+                
+                /* Desktop (Floating Left Panel) */
+                md:top-6 md:bottom-[120px] md:left-[20px] md:right-auto md:w-[350px] md:max-h-none md:h-auto 
+                md:translate-y-0
+            `}
+        >
+            {/* Drag Handle (Mobile Only) */}
+            <div
+                className="w-full flex justify-center pt-3 pb-2 md:hidden absolute top-0 z-50 cursor-grab active:cursor-grabbing"
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onClick={() => setIsMinimizedMobile(!isMinimizedMobile)}
+            >
+                <div className="w-12 h-1.5 bg-white/80 rounded-full shadow-sm" />
+            </div>
+
             {/* Hero Image */}
-            <div className="relative h-[220px] w-full shrink-0">
+            <div className="relative h-[200px] md:h-[220px] w-full shrink-0">
                 <img
                     src={camping.Fotos || `https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&q=80&w=800`}
                     alt={name}
@@ -30,7 +72,7 @@ export function CampingDetails({ camping, onClose }: CampingDetailsProps) {
             </div>
 
             {/* Content Swiper/Scroll */}
-            <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-5 custom-scrollbar relative z-10 -mt-8">
+            <div className={`flex-1 overflow-y-auto px-6 pb-6 space-y-5 custom-scrollbar relative z-10 -mt-8 ${isMinimizedMobile ? 'opacity-0 md:opacity-100' : 'opacity-100'} transition-opacity duration-300`}>
                 {/* Header Info */}
                 <div>
                     <h2 className="text-2xl font-bold leading-tight mb-3 pr-8">{name}</h2>
@@ -116,7 +158,7 @@ export function CampingDetails({ camping, onClose }: CampingDetailsProps) {
             </div>
 
             {/* Bottom Form Actions */}
-            <div className="px-6 pb-6 shrink-0 bg-[#Ece5d3] relative z-20">
+            <div className={`px-6 pb-6 shrink-0 bg-[#Ece5d3] relative z-20 ${isMinimizedMobile ? 'hidden md:block' : 'block'}`}>
                 <div className="grid grid-cols-4 gap-3">
                     <button className="col-span-2 bg-[#36271c] hover:bg-[#2a1d13] text-[#1BB39A] flex flex-col items-center justify-center gap-1 py-3 rounded-full transition-colors shadow-xl group">
                         <span className="bg-[#1BB39A]/10 p-2 rounded-full group-hover:bg-[#1BB39A]/20 transition-colors">

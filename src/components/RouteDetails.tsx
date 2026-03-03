@@ -1,4 +1,5 @@
 import { X, Navigation, Clock, Droplets, Ruler, TrendingUp, Accessibility, PawPrint, MapPin } from 'lucide-react';
+import { useState } from 'react';
 import { type Route } from '../types';
 
 interface RouteDetailsProps {
@@ -18,10 +19,53 @@ export function RouteDetails({ route, onClose }: RouteDetailsProps) {
     const difficulty = route.difficulty || 'Media';
     const isPetFriendly = route["Pet-friendly"]?.toLowerCase().includes('si');
 
+    // Mobile swipe states
+    const [isMinimizedMobile, setIsMinimizedMobile] = useState(false);
+    const [touchStartY, setTouchStartY] = useState(0);
+
+    const handleTouchStart = (e: React.TouchEvent) => {
+        setTouchStartY(e.touches[0].clientY);
+    };
+
+    const handleTouchMove = (e: React.TouchEvent) => {
+        const currentY = e.touches[0].clientY;
+        const diff = currentY - touchStartY;
+
+        if (diff > 50) {
+            // Swiped down
+            setIsMinimizedMobile(true);
+        } else if (diff < -50) {
+            // Swiped up
+            setIsMinimizedMobile(false);
+        }
+    };
+
     return (
-        <div className="absolute top-6 bottom-[120px] left-[20px] w-[350px] bg-[#Ece5d3] text-[#36271c] shadow-2xl z-30 flex flex-col rounded-[35px] overflow-hidden border-2 border-white/40">
+        <div
+            className={`
+                absolute z-30 flex flex-col overflow-hidden shadow-2xl transition-transform duration-300 ease-in-out bg-[#Ece5d3] text-[#36271c] border-2 border-white/40
+                
+                /* Mobile (Bottom Sheet) */
+                bottom-[80px] left-2 right-2 rounded-[35px] max-h-[75vh] h-auto
+                ${isMinimizedMobile ? 'translate-y-[calc(100%-100px)]' : 'translate-y-0'}
+                
+                /* Desktop (Floating Left Panel) */
+                md:top-6 md:bottom-[120px] md:left-[20px] md:right-auto md:w-[350px] md:max-h-none md:h-auto 
+                md:translate-y-0
+            `}
+        >
+            {/* Drag Handle (Mobile Only) */}
+            <div
+                className="w-full flex justify-center pt-3 pb-2 md:hidden absolute top-0 z-50 cursor-grab active:cursor-grabbing"
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onClick={() => setIsMinimizedMobile(!isMinimizedMobile)}
+            >
+                <div className="w-12 h-1.5 bg-white/80 rounded-full shadow-sm" />
+            </div>
+
             {/* Header Image */}
-            <div className="relative h-[220px] w-full shrink-0">
+            <div className="relative h-[200px] md:h-[220px] w-full shrink-0">
                 <img
                     src={route.Fotos || `https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&q=80&w=800`}
                     alt={route.name}
@@ -37,10 +81,10 @@ export function RouteDetails({ route, onClose }: RouteDetailsProps) {
             </div>
 
             {/* Content Area */}
-            <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-5 custom-scrollbar relative z-10 -mt-8">
+            <div className={`flex-1 overflow-y-auto px-6 pb-6 space-y-5 custom-scrollbar relative z-10 -mt-8 ${isMinimizedMobile ? 'opacity-0 md:opacity-100' : 'opacity-100'} transition-opacity duration-300`}>
                 {/* Headers & Tags */}
                 <div>
-                    <h2 className="text-2xl font-bold leading-tight mb-3 pr-8">{route.name}</h2>
+                    <h2 className="text-xl md:text-2xl font-bold leading-tight mb-3 pr-8">{route.name}</h2>
                     <div className="flex flex-wrap gap-2">
                         <span className="flex items-center justify-center px-4 py-1.5 rounded-full bg-[#36271c] text-xs font-bold shadow-sm">
                             <span className={difficultyColors[difficulty] || difficultyColors['Media']}>{difficulty}</span>
@@ -101,7 +145,7 @@ export function RouteDetails({ route, onClose }: RouteDetailsProps) {
             </div>
 
             {/* Bottom Button Action */}
-            <div className="px-6 pb-6 shrink-0 bg-[#Ece5d3] relative z-20">
+            <div className={`px-6 pb-6 shrink-0 bg-[#Ece5d3] relative z-20 ${isMinimizedMobile ? 'hidden md:block' : 'block'}`}>
                 <button className="w-full bg-[#36271c] hover:bg-[#2a1d13] text-[#1BB39A] flex flex-col items-center justify-center gap-1 py-3 rounded-full transition-colors shadow-xl group">
                     <span className="bg-[#1BB39A]/10 p-2 rounded-full group-hover:bg-[#1BB39A]/20 transition-colors">
                         <Navigation size={20} strokeWidth={2.5} />
