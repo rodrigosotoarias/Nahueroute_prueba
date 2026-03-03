@@ -1171,7 +1171,7 @@ export function MapMain({ onLogout }: MapMainProps) {
 
             {/* Botón "Volver al Parque" — SOLO DESKTOP, centrado encima de la barra inferior */}
             {selectedParkForDetails && isParkDetailsMinimized && (
-                <div className="hidden md:flex absolute bottom-8 left-1/2 -translate-x-1/2 z-40">
+                <div className="hidden md:flex absolute bottom-24 left-1/2 -translate-x-1/2 z-40">
                     <button
                         onClick={() => {
                             setIsParkDetailsMinimized(false);
