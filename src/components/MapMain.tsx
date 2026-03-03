@@ -74,8 +74,8 @@ const MAP_STYLES: Record<string, any> = {
 
 // Define constants outside component
 const MAP_CONTAINER_STYLE = { width: '100%', height: '100%' };
-const SIDEBAR_WIDTH = 450;
-const TOTAL_LEFT_OFFSET = 450;
+const SIDEBAR_WIDTH = 350;
+const TOTAL_LEFT_OFFSET = 390; // 350px width + 40px margin
 const RIGHT_OFFSET = 250; // Extra right padding to push the map center to the left
 const MAP_SAFE_MARGIN = 40;
 
@@ -473,8 +473,23 @@ export function MapMain({ onLogout }: MapMainProps) {
             setSearchQuery(item.Nombre || item.name);
             setSelectedRoute(item as Route);
             setSelectedCamping(null);
+
             if (selectedParkForDetails) {
-                setIsParkDetailsMinimized(true);
+                let isInsidePark = false;
+                if (selectedParkForDetails.geom && item.geom) {
+                    try {
+                        isInsidePark = booleanIntersects(selectedParkForDetails.geom, item.geom);
+                    } catch (e) {
+                        console.warn("Intersection check failed", e);
+                    }
+                }
+
+                if (isInsidePark) {
+                    setIsParkDetailsMinimized(true);
+                } else {
+                    setSelectedParkForDetails(null);
+                    setIsParkDetailsMinimized(false);
+                }
             }
 
             if (mapRef.current) {
@@ -762,47 +777,38 @@ export function MapMain({ onLogout }: MapMainProps) {
                                 'line-color': 'rgba(0,0,0,0)'
                             }}
                         />
-                        {/* Outer White Border (Stroke) for all routes - Hidden if ANY route is currently selected */}
+                        {/* Default Outer White Border - Visible ONLY when NO route is selected */}
                         <Layer
-                            id="routes-border"
+                            id="routes-border-default"
                             type="line"
                             filter={['!=', !!selectedRoute, true]}
                             paint={{
-                                'line-width': 4,
-                                'line-color': '#ffffff'
-                            }}
-                        />
-                        {/* Inner Brown Dashed Segment for unselected routes */}
-                        <Layer
-                            id="routes"
-                            type="line"
-                            filter={['!=', ['get', 'isSelected'], true]}
-                            paint={{
-                                'line-width': 2,
-                                'line-color': '#402A14',
-                                'line-dasharray': [2, 2]
-                            }}
-                        />
-                        {/* Selected Route Outer Border */}
-                        <Layer
-                            id="routes-selected-border"
-                            type="line"
-                            filter={['==', ['get', 'isSelected'], true]}
-                            paint={{
-                                'line-width': 6,
+                                'line-width': 8, // Much thicker default border
                                 'line-color': '#ffffff',
-                                'line-opacity': 0.8
+                                'line-opacity': 0.9
                             }}
                         />
-                        {/* Inner Brown Segment for selected routes */}
+                        {/* Selected Route Outer White Border - Visible ONLY for the selected route */}
                         <Layer
-                            id="routes-selected"
+                            id="routes-border-selected"
                             type="line"
                             filter={['==', ['get', 'isSelected'], true]}
                             paint={{
-                                'line-width': 3,
-                                'line-color': '#402A14',
-                                'line-dasharray': [2, 2]
+                                'line-width': 10, // Even thicker border for the selected route
+                                'line-color': '#ffffff',
+                                'line-opacity': 1
+                            }}
+                        />
+                        {/* Inner Segmented Line (Light Military Brown #BCA27F) - Visible for ALL routes */}
+                        <Layer
+                            id="routes-inner"
+                            type="line"
+                            paint={{
+                                'line-color': '#BCA27F',
+                                // Thicker if selected (6), otherwise normal inner thickness (4)
+                                'line-width': ['case', ['==', ['get', 'isSelected'], true], 6, 4],
+                                // Longer segmentations: e.g., 3x width dash, 2.5x width gap
+                                'line-dasharray': [3, 2.5]
                             }}
                         />
                     </Source>

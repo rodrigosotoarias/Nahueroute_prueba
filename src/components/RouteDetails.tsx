@@ -19,7 +19,7 @@ export function RouteDetails({ route, onClose }: RouteDetailsProps) {
     const isPetFriendly = route["Pet-friendly"]?.toLowerCase().includes('si');
 
     return (
-        <div className="absolute top-[80px] bottom-[100px] left-[20px] w-[350px] bg-[#Ece5d3] text-[#36271c] shadow-2xl z-30 flex flex-col rounded-[35px] overflow-hidden border-2 border-white/40">
+        <div className="absolute top-6 bottom-[120px] left-[20px] w-[350px] bg-[#Ece5d3] text-[#36271c] shadow-2xl z-30 flex flex-col rounded-[35px] overflow-hidden border-2 border-white/40">
             {/* Header Image */}
             <div className="relative h-[220px] w-full shrink-0">
                 <img
