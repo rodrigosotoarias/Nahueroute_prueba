@@ -428,8 +428,9 @@ export function MapMain({ onLogout }: MapMainProps) {
     const getMapPadding = () => {
         const isMobile = window.innerWidth < 768; // Tailwind md breakpoint
         if (isMobile) {
-            // Keep the map center higher up so the bottom sheet doesn't cover the main point of interest
-            return { top: 60, bottom: window.innerHeight * 0.5, left: 10, right: 10 };
+            // Keep the map center higher up so the bottom sheet doesn't cover the main point of interest.
+            // Adjust padding to center precisely between the searchbar and bottom sheet.
+            return { top: 120, bottom: window.innerHeight * 0.45, left: 10, right: 10 };
         }
         return { left: TOTAL_LEFT_OFFSET, top: 40, right: 40, bottom: 40 };
     };
@@ -450,7 +451,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                     if (item.geom.type === 'Point') {
                         mapRef.current.flyTo({
                             center: item.geom.coordinates,
-                            zoom: window.innerWidth < 768 ? 9 : 10, // Zoom out a bit more on mobile
+                            zoom: 11, // Increased zoom to be closer
                             essential: true,
                             padding
                         });
@@ -460,7 +461,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                             padding,
                             essential: true,
                             duration: 1500,
-                            maxZoom: window.innerWidth < 768 ? 9 : 10
+                            maxZoom: 12 // Increased max zoom so parks can zoom in deeper
                         });
                     }
                 }
@@ -888,7 +889,7 @@ export function MapMain({ onLogout }: MapMainProps) {
             </Map>
 
             {/* Sidebar Controls */}
-            <div className={`absolute top-1/2 -translate-y-1/2 flex flex-col items-center gap-4 z-20 transition-all duration-300 ease-in-out ${selectedCamping || selectedRoute || selectedParkForDetails ? 'left-1 md:left-[416px]' : 'left-1 md:left-2'}`}>
+            <div className={`absolute top-1/2 -translate-y-1/2 flex flex-col items-center gap-4 z-20 transition-all duration-300 ease-in-out ${selectedCamping || selectedRoute || selectedParkForDetails ? 'left-0 md:left-[416px]' : 'left-0 md:left-2'}`}>
 
                 {/* Independent Pudu Emblem Button */}
                 <button
@@ -1136,25 +1137,28 @@ export function MapMain({ onLogout }: MapMainProps) {
                 </div>
             )}
 
-            {/* Logout Button */}
-            <button
-                className="absolute top-4 right-4 p-2 bg-white/90 backdrop-blur rounded-lg shadow-lg hover:bg-red-50 text-red-600 transition-colors z-10 flex items-center justify-center"
-                onClick={onLogout}
-                title="Cerrar sesión"
-            >
-                <LogOut size={16} />
-            </button>
+            {/* Top Right Action Buttons Group */}
+            <div className="absolute top-28 md:top-4 right-4 flex flex-col gap-3 z-10">
+                {/* Logout Button */}
+                <button
+                    className="p-2 bg-white/90 backdrop-blur rounded-lg shadow-lg hover:bg-red-50 text-red-600 transition-colors flex items-center justify-center"
+                    onClick={onLogout}
+                    title="Cerrar sesión"
+                >
+                    <LogOut size={16} />
+                </button>
 
-            {/* Report Button */}
-            <button
-                className="absolute top-24 md:top-16 right-4 p-2 bg-white/90 backdrop-blur rounded-lg shadow-lg hover:bg-orange-50 text-orange-500 transition-colors z-10 flex items-center justify-center"
-                onClick={() => {
-                    console.log("Report form opening soon...");
-                }}
-                title="Reportar problema"
-            >
-                <Flag size={16} />
-            </button>
+                {/* Report Button */}
+                <button
+                    className="p-2 bg-white/90 backdrop-blur rounded-lg shadow-lg hover:bg-orange-50 text-orange-500 transition-colors flex items-center justify-center"
+                    onClick={() => {
+                        console.log("Report form opening soon...");
+                    }}
+                    title="Reportar problema"
+                >
+                    <Flag size={16} />
+                </button>
+            </div>
 
             {/* Geolocate Button */}
             <button
