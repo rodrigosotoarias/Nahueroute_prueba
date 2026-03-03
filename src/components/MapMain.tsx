@@ -46,18 +46,6 @@ const MAP_STYLES: Record<string, any> = {
         },
         layers: [{ id: 'satellite-layer', type: 'raster', source: 'raster-tiles', minzoom: 0, maxzoom: 22 }]
     },
-    opentopomap: {
-        version: 8,
-        sources: {
-            'opentopomap-tiles': {
-                type: 'raster',
-                tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'],
-                tileSize: 256,
-                attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap (CC-BY-SA)'
-            }
-        },
-        layers: [{ id: 'opentopomap-layer', type: 'raster', source: 'opentopomap-tiles', minzoom: 0, maxzoom: 17 }]
-    },
     openmaptiles: {
         version: 8,
         sources: {
@@ -113,7 +101,7 @@ export function MapMain({ onLogout }: MapMainProps) {
     // Sidebar States
     const [showCampings, setShowCampings] = useState(true);
     const [showRoutes, setShowRoutes] = useState(true);
-    const [basemapType, setBasemapType] = useState<'satellite' | 'opentopomap' | 'openmaptiles'>('opentopomap');
+    const [basemapType, setBasemapType] = useState<'satellite' | 'openmaptiles'>('openmaptiles');
     const [showBasemapMenu, setShowBasemapMenu] = useState(false);
 
     // Advanced Filters Selectors
@@ -128,12 +116,24 @@ export function MapMain({ onLogout }: MapMainProps) {
     // UI Dropdown Management
     const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
 
+    const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' && window.innerWidth < 768);
+
+    useEffect(() => {
+        const handleResize = () => setIsMobile(window.innerWidth < 768);
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }, []);
+
     // Persistence Padding for centering
     const mapPadding = useMemo(() => {
-        return (selectedCamping || selectedRoute || selectedParkForDetails)
-            ? { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 }
-            : { left: 0, top: 0, right: 0, bottom: 0 };
-    }, [selectedCamping, selectedRoute, selectedParkForDetails]);
+        if (!selectedCamping && !selectedRoute && !selectedParkForDetails) {
+            return { left: 0, top: 0, right: 0, bottom: 0 };
+        }
+        if (isMobile) {
+            return { left: 0, top: 0, right: 0, bottom: typeof window !== 'undefined' ? window.innerHeight * 0.45 : 400 };
+        }
+        return { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 };
+    }, [selectedCamping, selectedRoute, selectedParkForDetails, isMobile]);
 
     // Initialize map with user location once available
     useEffect(() => {
@@ -426,11 +426,10 @@ export function MapMain({ onLogout }: MapMainProps) {
     };
 
     const getMapPadding = () => {
-        const isMobile = window.innerWidth < 768; // Tailwind md breakpoint
         if (isMobile) {
             // Keep the map center higher up so the bottom sheet doesn't cover the main point of interest.
             // Adjust padding to center precisely between the searchbar and bottom sheet.
-            return { top: 120, bottom: window.innerHeight * 0.45, left: 10, right: 10 };
+            return { top: 180, bottom: typeof window !== 'undefined' ? window.innerHeight * 0.45 : 400, left: 10, right: 10 };
         }
         return { left: TOTAL_LEFT_OFFSET, top: 40, right: 40, bottom: 40 };
     };
@@ -933,13 +932,6 @@ export function MapMain({ onLogout }: MapMainProps) {
                                     </div>
                                     <div className="p-2 flex flex-col gap-1">
                                         <button
-                                            onClick={() => { setBasemapType('opentopomap'); setShowBasemapMenu(false); }}
-                                            className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 ${basemapType === 'opentopomap' ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]' : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'}`}
-                                        >
-                                            <div className={`w-2 h-2 rounded-full ${basemapType === 'opentopomap' ? 'bg-[#26a69a]' : 'bg-[#26a69a] opacity-0 group-hover:opacity-100'}`}></div>
-                                            OpenTopoMap
-                                        </button>
-                                        <button
                                             onClick={() => { setBasemapType('satellite'); setShowBasemapMenu(false); }}
                                             className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 ${basemapType === 'satellite' ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]' : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'}`}
                                         >
@@ -1138,7 +1130,7 @@ export function MapMain({ onLogout }: MapMainProps) {
             )}
 
             {/* Top Right Action Buttons Group */}
-            <div className="absolute top-28 md:top-4 right-4 flex flex-col gap-3 z-10">
+            <div className="absolute top-[180px] md:top-4 right-4 flex flex-col gap-3 z-10">
                 {/* Logout Button */}
                 <button
                     className="p-2 bg-white/90 backdrop-blur rounded-lg shadow-lg hover:bg-red-50 text-red-600 transition-colors flex items-center justify-center"
