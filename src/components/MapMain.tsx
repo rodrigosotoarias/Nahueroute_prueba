@@ -428,7 +428,8 @@ export function MapMain({ onLogout }: MapMainProps) {
     const getMapPadding = () => {
         const isMobile = window.innerWidth < 768; // Tailwind md breakpoint
         if (isMobile) {
-            return { top: 40, bottom: window.innerHeight * 0.45, left: 20, right: 20 };
+            // Keep the map center higher up so the bottom sheet doesn't cover the main point of interest
+            return { top: 60, bottom: window.innerHeight * 0.5, left: 10, right: 10 };
         }
         return { left: TOTAL_LEFT_OFFSET, top: 40, right: 40, bottom: 40 };
     };
@@ -449,7 +450,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                     if (item.geom.type === 'Point') {
                         mapRef.current.flyTo({
                             center: item.geom.coordinates,
-                            zoom: 10,
+                            zoom: window.innerWidth < 768 ? 9 : 10, // Zoom out a bit more on mobile
                             essential: true,
                             padding
                         });
@@ -459,7 +460,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                             padding,
                             essential: true,
                             duration: 1500,
-                            maxZoom: 10
+                            maxZoom: window.innerWidth < 768 ? 9 : 10
                         });
                     }
                 }
@@ -887,7 +888,7 @@ export function MapMain({ onLogout }: MapMainProps) {
             </Map>
 
             {/* Sidebar Controls */}
-            <div className={`absolute top-1/2 -translate-y-1/2 flex flex-col items-center gap-4 z-20 transition-all duration-300 ease-in-out ${selectedCamping || selectedRoute || selectedParkForDetails ? 'left-2 md:left-[416px]' : 'left-2 md:left-4'}`}>
+            <div className={`absolute top-1/2 -translate-y-1/2 flex flex-col items-center gap-4 z-20 transition-all duration-300 ease-in-out ${selectedCamping || selectedRoute || selectedParkForDetails ? 'left-1 md:left-[416px]' : 'left-1 md:left-2'}`}>
 
                 {/* Independent Pudu Emblem Button */}
                 <button
@@ -1146,7 +1147,7 @@ export function MapMain({ onLogout }: MapMainProps) {
 
             {/* Report Button */}
             <button
-                className="absolute top-16 right-4 p-2 bg-white/90 backdrop-blur rounded-lg shadow-lg hover:bg-orange-50 text-orange-500 transition-colors z-10 flex items-center justify-center"
+                className="absolute top-24 md:top-16 right-4 p-2 bg-white/90 backdrop-blur rounded-lg shadow-lg hover:bg-orange-50 text-orange-500 transition-colors z-10 flex items-center justify-center"
                 onClick={() => {
                     console.log("Report form opening soon...");
                 }}
