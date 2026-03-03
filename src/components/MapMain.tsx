@@ -426,17 +426,17 @@ export function MapMain({ onLogout }: MapMainProps) {
     };
 
     const getMapPadding = () => {
-        if (isMobile) {
-            // Keep the map center higher up so the bottom sheet doesn't cover the main point of interest.
+        if (typeof window === 'undefined') return { left: TOTAL_LEFT_OFFSET, top: 40, right: 40, bottom: 40 };
+        const isMobileScreen = window.innerWidth < 768;
+        if (isMobileScreen) {
             // Adjust padding to center precisely between the searchbar and bottom sheet.
-            return { top: 180, bottom: typeof window !== 'undefined' ? window.innerHeight * 0.45 : 400, left: 10, right: 10 };
+            return { top: 120, bottom: window.innerHeight * 0.45, left: 10, right: 10 };
         }
         return { left: TOTAL_LEFT_OFFSET, top: 40, right: 40, bottom: 40 };
     };
 
     const flyToLocation = (item: any) => {
         if (!mapRef.current) return;
-        const padding = getMapPadding();
 
         if (item.type === 'park') {
             setSelectedParkForDetails(item);
@@ -450,17 +450,17 @@ export function MapMain({ onLogout }: MapMainProps) {
                     if (item.geom.type === 'Point') {
                         mapRef.current.flyTo({
                             center: item.geom.coordinates,
-                            zoom: 11, // Increased zoom to be closer
+                            zoom: window.innerWidth < 768 ? 10 : 11, // Less zoom out on mobile than before, but fully inside
                             essential: true,
-                            padding
+                            padding: getMapPadding()
                         });
                     } else {
                         const bbox = calculateBBox(item.geom.coordinates);
                         mapRef.current.fitBounds(bbox, {
-                            padding,
+                            padding: getMapPadding(),
                             essential: true,
                             duration: 1500,
-                            maxZoom: 12 // Increased max zoom so parks can zoom in deeper
+                            maxZoom: 13
                         });
                     }
                 }
@@ -505,7 +505,7 @@ export function MapMain({ onLogout }: MapMainProps) {
             if (mapRef.current) {
                 const bbox = calculateBBox(item.geom.coordinates);
                 mapRef.current.fitBounds(bbox, {
-                    padding,
+                    padding: getMapPadding(),
                     essential: true,
                     duration: 1500,
                     maxZoom: 14 // smoother zoom, not as deep
@@ -525,7 +525,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                     zoom: 14,
                     essential: true,
                     duration: 1500,
-                    padding
+                    padding: getMapPadding()
                 });
             }
         }
@@ -606,7 +606,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                 <button
                     onClick={() => setActiveDropdown(isOpen ? null : id)}
                     className={`flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md transition-all border whitespace-nowrap shadow-sm text-[11px] font-bold ${(value && value !== 'all')
-                        ? 'bg-[#1a130f]/90 border-[#26a69a]/50 text-[#26a69a] shadow-[0_0_10px_rgba(38,166,154,0.2)] scale-105'
+                        ? 'bg-[#1a130f]/90 border-[#26a69a]/50 text-[#26a69a] shadow-[0_0_10px_rgba(38,166,154,0.2)]'
                         : 'bg-[#2a1e16]/80 border-[#1a130f] text-[#d2c2b3] hover:bg-[#1a130f]/80 hover:border-[#26a69a]/40'
                         }`}
                 >
@@ -623,7 +623,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                             className="fixed inset-0 z-40"
                             onClick={() => setActiveDropdown(null)}
                         />
-                        <div className="absolute top-full mt-3 left-0 w-64 bg-[#2a1e16]/95 backdrop-blur-md rounded-2xl shadow-2xl border border-[#1a130f] overflow-hidden z-[100] animate-in fade-in slide-in-from-top-4 duration-300">
+                        <div className="absolute top-full mt-1 lg:mt-3 left-0 w-64 max-w-[calc(100vw-32px)] bg-[#2a1e16]/95 backdrop-blur-md rounded-2xl shadow-2xl border border-[#1a130f] overflow-hidden z-[100] animate-in fade-in slide-in-from-top-4 duration-300">
                             <div className="bg-[#1a130f]/60 px-4 py-2 border-b border-[#2a1e16]">
                                 <p className="text-[10px] font-black uppercase tracking-widest text-[#26a69a]">Seleccionar {label}</p>
                             </div>
