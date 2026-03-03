@@ -5,7 +5,7 @@ import { supabase } from '../supabaseClient';
 import { type Camping, type Route } from '../types';
 import { useGeolocation } from '../useGeolocation';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Tent, Crosshair, LogOut, Layers, Route as RouteIcon, Signal, ChevronDown, MapPin, Flag } from 'lucide-react';
+import { Tent, Crosshair, LogOut, Layers, Route as RouteIcon, Signal, ChevronDown, MapPin, Flag, Trees } from 'lucide-react';
 import { CampingDetails } from './CampingDetails';
 import { RouteDetails } from './RouteDetails';
 import citiesData from '../data/cities.json';
@@ -1169,6 +1169,39 @@ export function MapMain({ onLogout }: MapMainProps) {
                 />
             )}
 
+            {/* Botón "Volver al Parque" — SOLO DESKTOP, centrado encima de la barra inferior */}
+            {selectedParkForDetails && isParkDetailsMinimized && (
+                <div className="hidden md:flex absolute bottom-8 left-1/2 -translate-x-1/2 z-40">
+                    <button
+                        onClick={() => {
+                            setIsParkDetailsMinimized(false);
+                            setSelectedRoute(null);
+                            if (mapRef.current && selectedParkForDetails?.geom?.coordinates) {
+                                if (selectedParkForDetails.geom.type === 'Point') {
+                                    mapRef.current.flyTo({
+                                        center: selectedParkForDetails.geom.coordinates,
+                                        zoom: 12,
+                                        essential: true,
+                                        padding: getMapPadding()
+                                    });
+                                } else {
+                                    const bbox = calculateBBox(selectedParkForDetails.geom.coordinates);
+                                    mapRef.current.fitBounds(bbox, {
+                                        padding: getMapPadding(),
+                                        essential: true,
+                                        duration: 1200,
+                                        maxZoom: 14
+                                    });
+                                }
+                            }
+                        }}
+                        className="bg-white/95 backdrop-blur-md shadow-2xl border-[3px] border-[#2D5A27] rounded-full py-3 px-7 flex items-center gap-3 hover:bg-[#f0f7ef] transition-all text-[#2D5A27] font-bold hover:scale-105 active:scale-95"
+                    >
+                        <Trees size={22} />
+                        <span className="text-base">Volver al Parque {selectedParkForDetails.nombre || selectedParkForDetails.name}</span>
+                    </button>
+                </div>
+            )}
 
             {/* Top Right Action Buttons Group */}
             <div className="absolute top-[180px] md:top-4 right-4 flex flex-col gap-3 z-10">
