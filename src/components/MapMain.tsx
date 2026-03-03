@@ -425,15 +425,15 @@ export function MapMain({ onLogout }: MapMainProps) {
         return [[minLon, minLat], [maxLon, maxLat]];
     };
 
-    const getMapPadding = () => {
+    const getMapPadding = (type: 'park' | 'point' = 'park') => {
         if (typeof window === 'undefined') return { left: TOTAL_LEFT_OFFSET, top: 40, right: 40, bottom: 40 };
         const isMobileScreen = window.innerWidth < 768;
         if (isMobileScreen) {
-            // Límites exactos mobile:
-            // left  = ancho de los iconos del sidebar izq (~75px)
-            // top   = buscador + filtros (~160px)
-            // bottom = barra de navegación inferior (~90px)
-            // right  = margen mínimo
+            if (type === 'point') {
+                // Campings / puntos: centrar entre buscador (top) y BottomSheet abierto (bottom)
+                return { top: 120, bottom: Math.round(window.innerHeight * 0.48), left: 75, right: 10 };
+            }
+            // Parks (polígonos): top alto para empujar el shape al nivel de los iconos laterales
             return { top: 220, bottom: 80, left: 75, right: 10 };
         }
         return { left: TOTAL_LEFT_OFFSET, top: 40, right: 40, bottom: 40 };
@@ -576,7 +576,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                     zoom: 14,
                     essential: true,
                     duration: 1500,
-                    padding: getMapPadding()
+                    padding: getMapPadding('point')  // padding dinámico: considera BottomSheet abierto
                 });
             }
         }
@@ -674,7 +674,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                             className="fixed inset-0 z-40"
                             onClick={() => setActiveDropdown(null)}
                         />
-                        <div className="absolute top-full mt-1 lg:mt-3 left-0 w-64 max-w-[calc(100vw-32px)] bg-[#2a1e16]/95 backdrop-blur-md rounded-2xl shadow-2xl border border-[#1a130f] overflow-hidden z-[100] animate-in fade-in slide-in-from-top-4 duration-300">
+                        <div className="absolute top-full mt-1 md:mt-3 right-0 md:right-auto md:left-0 w-52 md:w-64 max-w-[calc(100vw-16px)] bg-[#2a1e16]/95 backdrop-blur-md rounded-2xl shadow-2xl border border-[#1a130f] overflow-hidden z-[100] animate-in fade-in slide-in-from-top-4 duration-300">
                             <div className="bg-[#1a130f]/60 px-4 py-2 border-b border-[#2a1e16]">
                                 <p className="text-[10px] font-black uppercase tracking-widest text-[#26a69a]">Seleccionar {label}</p>
                             </div>
