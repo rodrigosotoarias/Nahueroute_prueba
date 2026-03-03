@@ -153,27 +153,39 @@ export function MapMain({ onLogout }: MapMainProps) {
     }, []); // Only run once on mount, subsequent fetches handled by onMoveEnd
 
     async function fetchData(lat: number, lon: number) {
-        // 1. Get Campings
+        // 1. Get Campings — radio 200km, merge acumulativo (no reemplaza los ya cargados)
         const { data: campingsData, error: campingsError } = await supabase
             .rpc('get_campings_nearby', {
                 lat: lat,
                 lon: lon,
-                radius_meters: 50000 // 50km radius search
+                radius_meters: 200000 // 200km — cubre regiones enteras
             });
 
         if (campingsError) console.error('Error fetching campings:', campingsError);
-        else setCampings(campingsData || []);
+        else if (campingsData) {
+            setCampings(prev => {
+                const existingIds = new Set(prev.map(c => c.id));
+                const newOnes = campingsData.filter((c: Camping) => !existingIds.has(c.id));
+                return newOnes.length > 0 ? [...prev, ...newOnes] : prev;
+            });
+        }
 
-        // 2. Get Routes
+        // 2. Get Routes — radio 200km, merge acumulativo
         const { data: routesData, error: routesError } = await supabase
             .rpc('get_routes_nearby', {
                 lat: lat,
                 lon: lon,
-                radius_meters: 50000
+                radius_meters: 200000
             });
 
         if (routesError) console.error('Error fetching routes:', routesError);
-        else setRoutes(routesData || []);
+        else if (routesData) {
+            setRoutes(prev => {
+                const existingIds = new Set(prev.map(r => r.id));
+                const newOnes = routesData.filter((r: Route) => !existingIds.has(r.id));
+                return newOnes.length > 0 ? [...prev, ...newOnes] : prev;
+            });
+        }
 
         // 3. Get All Protected Areas from protected_areas
         const { data: areasData, error: areasError } = await supabase
@@ -254,6 +266,26 @@ export function MapMain({ onLogout }: MapMainProps) {
             })
         };
     }, [routes, selectedRoute, showCampings, showRoutes, comunaFilter, accesibilidadFilter, difficultyFilter, tiempoFilter, distanciaFilter, selectedParkForDetails]);
+
+    // Midpoints de rutas filtradas para iconos en el mapa
+    const routeMidpoints = useMemo(() => {
+        if (!showRoutes) return [];
+        return (routesGeoJSON.features as any[]).map(feature => {
+            const coords = feature.geometry?.coordinates;
+            if (!coords || coords.length === 0) return null;
+            let midCoord: [number, number];
+            if (feature.geometry.type === 'LineString') {
+                midCoord = coords[Math.floor(coords.length / 2)];
+            } else if (feature.geometry.type === 'MultiLineString') {
+                // Tomar segmento del medio
+                const flat = coords.flat();
+                midCoord = flat[Math.floor(flat.length / 2)];
+            } else {
+                return null;
+            }
+            return { coord: midCoord, route: feature.properties };
+        }).filter(Boolean) as { coord: [number, number]; route: any }[];
+    }, [routesGeoJSON, showRoutes]);
 
     const filteredCampings = campings.filter(c => {
         // If it's the selected camping, always show it
@@ -943,6 +975,31 @@ export function MapMain({ onLogout }: MapMainProps) {
                         </Marker>
                     );
                 })}
+
+                {/* Iconos en midpoint de cada ruta filtrada */}
+                {showRoutes && routeMidpoints.map((mid, i) => (
+                    <Marker
+                        key={`route-mid-${mid.route.id ?? i}`}
+                        longitude={mid.coord[0]}
+                        latitude={mid.coord[1]}
+                        anchor="center"
+                        onClick={e => {
+                            e.originalEvent.stopPropagation();
+                            const fullRoute = routes.find(r => r.id === mid.route.id);
+                            if (fullRoute) flyToLocation({ ...fullRoute, type: 'route' });
+                        }}
+                    >
+                        <div className="flex flex-col items-center group cursor-pointer">
+                            <div className={`p-1.5 rounded-full shadow-lg border-2 border-white/80 transform transition-transform group-hover:scale-125 ${mid.route.isSelected
+                                    ? 'bg-[#2D5A27] scale-110 border-white'
+                                    : 'bg-[#BCA27F] group-hover:bg-[#a88d6a]'
+                                }`}>
+                                <RouteIcon size={13} className="text-white" />
+                            </div>
+                        </div>
+                    </Marker>
+                ))}
+
             </Map>
 
             {/* Sidebar Controls */}
