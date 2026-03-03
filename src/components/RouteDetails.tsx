@@ -1,10 +1,11 @@
-import { X, Navigation, Clock, Droplets, Ruler, TrendingUp, Accessibility, PawPrint, MapPin } from 'lucide-react';
+import { X, Navigation, Clock, Droplets, Ruler, TrendingUp, Accessibility, PawPrint, MapPin, Trees } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { type Route } from '../types';
 
 interface RouteDetailsProps {
     route: Route;
     onClose: () => void;
+    onBackToPark?: () => void;  // Solo mobile: volver al parque cuando está minimizado
 }
 
 const difficultyColors: Record<string, string> = {
@@ -14,7 +15,7 @@ const difficultyColors: Record<string, string> = {
     'Experto': 'text-purple-400'
 };
 
-export function RouteDetails({ route, onClose }: RouteDetailsProps) {
+export function RouteDetails({ route, onClose, onBackToPark }: RouteDetailsProps) {
     const duration = route["Tiempo estimado"] || 'N/A';
     const difficulty = route.difficulty || 'Media';
     const isPetFriendly = route["Pet-friendly"]?.toLowerCase().includes('si');
@@ -87,18 +88,29 @@ export function RouteDetails({ route, onClose }: RouteDetailsProps) {
 
             {/* Content Area */}
             <div className={`flex-1 overflow-y-auto px-6 pb-6 space-y-5 custom-scrollbar relative z-10 -mt-8 ${isMinimizedMobile ? 'opacity-0 md:opacity-100' : 'opacity-100'} transition-opacity duration-300`}>
-                {/* Headers & Tags */}
-                <div>
-                    <h2 className="text-xl md:text-2xl font-bold leading-tight mb-3 pr-8">{route.name}</h2>
-                    <div className="flex flex-wrap gap-2">
-                        <span className="flex items-center justify-center px-4 py-1.5 rounded-full bg-[#36271c] text-xs font-bold shadow-sm">
-                            <span className={difficultyColors[difficulty] || difficultyColors['Media']}>{difficulty}</span>
-                        </span>
-                        <div className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#36271c] text-xs shadow-sm">
-                            <MapPin size={12} className="text-gray-400" />
-                            <span className="text-gray-300">{route["Región"] || 'Chile'}</span>
-                        </div>
+                {/* Nombre e info de la ruta */}
+                <h2 className="text-xl md:text-2xl font-bold leading-tight pr-8">{route.name}</h2>
+
+                {/* Badges de dificultad y región + botón volver al parque (mobile) */}
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="flex items-center justify-center px-4 py-1.5 rounded-full bg-[#36271c] text-xs font-bold shadow-sm">
+                        <span className={difficultyColors[difficulty] || difficultyColors['Media']}>{difficulty}</span>
+                    </span>
+                    <div className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#36271c] text-xs shadow-sm">
+                        <MapPin size={12} className="text-gray-400" />
+                        <span className="text-gray-300">{route["Región"] || 'Chile'}</span>
                     </div>
+
+                    {/* Botón compacto Volver al Parque — solo mobile, solo cuando hay parque */}
+                    {onBackToPark && (
+                        <button
+                            onClick={onBackToPark}
+                            className="md:hidden flex items-center gap-2 px-4 py-2 rounded-full bg-[#2D5A27]/90 text-white text-xs font-bold shadow-md border border-[#2D5A27] hover:bg-[#2D5A27] transition-all active:scale-95"
+                        >
+                            <Trees size={14} />
+                            <span>Volver al Parque</span>
+                        </button>
+                    )}
                 </div>
 
                 {/* Grid */}

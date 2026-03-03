@@ -63,13 +63,15 @@ export function ParkDetails({ park, onClose }: ParkDetailsProps) {
     return (
         <div
             className={`
-                absolute z-30 flex flex-col overflow-hidden shadow-2xl transition-all duration-300 ease-in-out bg-[#Ece5d3] text-[#36271c] border-2 border-white/40
+                absolute z-30 flex flex-col overflow-hidden shadow-2xl transition-all duration-300 ease-in-out bg-[#Ece5d3] text-[#36271c]
                 
-                /* Mobile (Bottom Sheet) */
+                /* Mobile (Bottom Sheet) — borde verde parque */
+                border-[3px] border-[#2D5A27]
                 bottom-[80px] left-2 right-2 rounded-[35px] max-h-[75vh] h-auto
                 ${isMinimizedMobile ? 'translate-y-[calc(100%-100px)] opacity-30 md:opacity-100' : 'translate-y-0 opacity-100'}
                 
-                /* Desktop (Floating Left Panel) */
+                /* Desktop (Floating Left Panel) — borde blanco sutil */
+                md:border-2 md:border-white/40
                 md:top-6 md:bottom-[120px] md:left-[20px] md:right-auto md:w-[350px] md:max-h-none md:h-auto 
                 md:translate-y-0
             `}
@@ -152,14 +154,27 @@ export function ParkDetails({ park, onClose }: ParkDetailsProps) {
             {/* Content Scrollable Area */}
             <div className={`flex-1 overflow-y-auto custom-scrollbar px-6 pb-6 pt-2 space-y-5 relative z-10 ${isMinimizedMobile ? 'opacity-0 md:opacity-100' : 'opacity-100'} transition-opacity duration-300`}>
 
-                {/* Short Description */}
+                {/* === PRIORIDAD 1: Horarios — visibles inmediatamente al abrir === */}
+                {park['Horarios'] && park['Horarios'] !== 'N/A' && (
+                    <div className="flex items-center gap-3 bg-[#2D5A27]/10 border border-[#2D5A27]/30 rounded-2xl px-4 py-3">
+                        <div className="w-9 h-9 bg-[#2D5A27]/20 rounded-xl flex items-center justify-center shrink-0">
+                            <Clock className="text-[#2D5A27]" size={18} />
+                        </div>
+                        <div>
+                            <p className="text-[9px] uppercase tracking-widest text-[#36271c]/60 font-black">Horarios de Acceso</p>
+                            <p className="text-sm font-bold text-[#36271c]">{park['Horarios']}</p>
+                        </div>
+                    </div>
+                )}
+
+                {/* === PRIORIDAD 2: Descripción corta === */}
                 {(park['Descripción Corta'] || park['Descripción Corta'] !== '') && (
                     <p className="text-[#36271c]/80 leading-relaxed text-sm font-medium">
                         {park['Descripción Corta']}
                     </p>
                 )}
 
-                {/* Main Action Links */}
+                {/* === PRIORIDAD 3: Comprar Entradas === */}
                 {park['Link de Entradas'] && park['Link de Entradas'] !== 'N/A' && (
                     <a
                         href={park['Link de Entradas']}
@@ -179,8 +194,8 @@ export function ParkDetails({ park, onClose }: ParkDetailsProps) {
                     </a>
                 )}
 
-                {/* Informative Grid */}
-                <div className="grid grid-cols-2 gap-3 pt-2">
+                {/* === PRIORIDAD 4: Grilla Superficie + Región === */}
+                <div className="grid grid-cols-2 gap-3">
                     <div className="bg-[#36271c] text-[#Ece5d3] p-4 rounded-3xl flex flex-col items-center justify-center text-center gap-1 shadow-md">
                         <Maximize2 className="text-blue-400" size={18} />
                         <span className="text-[9px] uppercase tracking-widest opacity-70 font-semibold mt-1">Superficie</span>
@@ -192,14 +207,6 @@ export function ParkDetails({ park, onClose }: ParkDetailsProps) {
                         <span className="text-[9px] uppercase tracking-widest opacity-70 font-semibold mt-1">Región</span>
                         <span className="text-sm font-bold line-clamp-1">{park.region || park['Ubicación']}</span>
                     </div>
-
-                    {park['Horarios'] && park['Horarios'] !== 'N/A' && (
-                        <div className="col-span-2 bg-[#36271c] text-[#Ece5d3] p-4 rounded-3xl flex flex-col items-center justify-center text-center gap-1 shadow-md">
-                            <Clock className="text-blue-400" size={18} />
-                            <span className="text-[9px] uppercase tracking-widest opacity-70 font-semibold mt-1">Horarios de Acceso</span>
-                            <span className="text-sm font-bold">{park['Horarios']}</span>
-                        </div>
-                    )}
                 </div>
 
                 {/* Additional details sections */}

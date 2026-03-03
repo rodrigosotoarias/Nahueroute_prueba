@@ -5,7 +5,7 @@ import { supabase } from '../supabaseClient';
 import { type Camping, type Route } from '../types';
 import { useGeolocation } from '../useGeolocation';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Tent, Crosshair, LogOut, Layers, Route as RouteIcon, Signal, ChevronDown, MapPin, Trees, Flag } from 'lucide-react';
+import { Tent, Crosshair, LogOut, Layers, Route as RouteIcon, Signal, ChevronDown, MapPin, Flag } from 'lucide-react';
 import { CampingDetails } from './CampingDetails';
 import { RouteDetails } from './RouteDetails';
 import citiesData from '../data/cities.json';
@@ -429,8 +429,12 @@ export function MapMain({ onLogout }: MapMainProps) {
         if (typeof window === 'undefined') return { left: TOTAL_LEFT_OFFSET, top: 40, right: 40, bottom: 40 };
         const isMobileScreen = window.innerWidth < 768;
         if (isMobileScreen) {
-            // Adjust padding to center precisely between the searchbar and bottom sheet.
-            return { top: 120, bottom: window.innerHeight * 0.45, left: 10, right: 10 };
+            // Límites exactos mobile:
+            // left  = ancho de los iconos del sidebar izq (~75px)
+            // top   = buscador + filtros (~160px)
+            // bottom = barra de navegación inferior (~90px)
+            // right  = margen mínimo
+            return { top: 220, bottom: 80, left: 75, right: 10 };
         }
         return { left: TOTAL_LEFT_OFFSET, top: 40, right: 40, bottom: 40 };
     };
@@ -445,26 +449,73 @@ export function MapMain({ onLogout }: MapMainProps) {
             setSelectedRoute(null);
             setSearchResults([]);
 
-            setTimeout(() => {
-                if (item.geom && item.geom.coordinates && mapRef.current) {
+            const isMobileScreen = typeof window !== 'undefined' && window.innerWidth < 768;
+
+            if (isMobileScreen && item.geom && item.geom.coordinates) {
+                // === MOBILE: Secuencia Zoom Out → FitBounds ===
+                // Calcular el centro aproximado del bbox del parque
+                const bbox = item.geom.type === 'Point'
+                    ? null
+                    : calculateBBox(item.geom.coordinates);
+
+                const approxCenter: [number, number] = item.geom.type === 'Point'
+                    ? item.geom.coordinates
+                    : [
+                        (bbox![0][0] + bbox![1][0]) / 2,
+                        (bbox![0][1] + bbox![1][1]) / 2
+                    ];
+
+                // Paso 1: Zoom out ligero para dar contexto espacial de Chile
+                mapRef.current.flyTo({
+                    center: approxCenter,
+                    zoom: 6.5,
+                    duration: 900,
+                    essential: true,
+                });
+
+                // Paso 2: FitBounds al shape completo del parque
+                setTimeout(() => {
+                    if (!mapRef.current) return;
                     if (item.geom.type === 'Point') {
                         mapRef.current.flyTo({
                             center: item.geom.coordinates,
-                            zoom: window.innerWidth < 768 ? 10 : 11, // Less zoom out on mobile than before, but fully inside
+                            zoom: 12,
                             essential: true,
+                            duration: 1200,
                             padding: getMapPadding()
                         });
                     } else {
-                        const bbox = calculateBBox(item.geom.coordinates);
-                        mapRef.current.fitBounds(bbox, {
+                        mapRef.current.fitBounds(bbox!, {
                             padding: getMapPadding(),
                             essential: true,
-                            duration: 1500,
-                            maxZoom: 13
+                            duration: 1200,
+                            maxZoom: 14
                         });
                     }
-                }
-            }, 350);
+                }, 950);
+            } else {
+                // === DESKTOP: navegación directa sin zoom-out previo ===
+                setTimeout(() => {
+                    if (item.geom && item.geom.coordinates && mapRef.current) {
+                        if (item.geom.type === 'Point') {
+                            mapRef.current.flyTo({
+                                center: item.geom.coordinates,
+                                zoom: 11,
+                                essential: true,
+                                padding: getMapPadding()
+                            });
+                        } else {
+                            const bbox = calculateBBox(item.geom.coordinates);
+                            mapRef.current.fitBounds(bbox, {
+                                padding: getMapPadding(),
+                                essential: true,
+                                duration: 1500,
+                                maxZoom: 13
+                            });
+                        }
+                    }
+                }, 350);
+            }
             return;
         }
 
@@ -969,6 +1020,28 @@ export function MapMain({ onLogout }: MapMainProps) {
                         setSelectedParkForDetails(null);
                         setIsParkDetailsMinimized(false);
                     }}
+                    onBackToPark={selectedParkForDetails && isParkDetailsMinimized ? () => {
+                        setIsParkDetailsMinimized(false);
+                        setSelectedRoute(null);
+                        if (mapRef.current && selectedParkForDetails?.geom?.coordinates) {
+                            if (selectedParkForDetails.geom.type === 'Point') {
+                                mapRef.current.flyTo({
+                                    center: selectedParkForDetails.geom.coordinates,
+                                    zoom: 12,
+                                    essential: true,
+                                    padding: getMapPadding()
+                                });
+                            } else {
+                                const bbox = calculateBBox(selectedParkForDetails.geom.coordinates);
+                                mapRef.current.fitBounds(bbox, {
+                                    padding: getMapPadding(),
+                                    essential: true,
+                                    duration: 1200,
+                                    maxZoom: 14
+                                });
+                            }
+                        }
+                    } : undefined}
                 />
             )}
 
@@ -1096,38 +1169,6 @@ export function MapMain({ onLogout }: MapMainProps) {
                 />
             )}
 
-            {selectedParkForDetails && isParkDetailsMinimized && (
-                <div className="absolute bottom-28 left-1/2 -translate-x-1/2 z-40">
-                    <button
-                        onClick={() => {
-                            setIsParkDetailsMinimized(false);
-                            setSelectedRoute(null);
-                            if (mapRef.current && selectedParkForDetails?.geom?.coordinates) {
-                                if (selectedParkForDetails.geom.type === 'Point') {
-                                    mapRef.current.flyTo({
-                                        center: selectedParkForDetails.geom.coordinates,
-                                        zoom: 11,
-                                        essential: true,
-                                        padding: { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 }
-                                    });
-                                } else {
-                                    const bbox = calculateBBox(selectedParkForDetails.geom.coordinates);
-                                    mapRef.current.fitBounds(bbox, {
-                                        padding: { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 },
-                                        essential: true,
-                                        duration: 1500,
-                                        maxZoom: 14
-                                    });
-                                }
-                            }
-                        }}
-                        className="bg-white/95 backdrop-blur shadow-2xl border-[3px] border-emerald-500 rounded-full py-3 px-6 flex items-center gap-3 hover:bg-emerald-50 transition-all text-emerald-700 font-bold hover:scale-105"
-                    >
-                        <Trees size={24} />
-                        <span className="text-base">Volver a Parque {selectedParkForDetails.Nombre || selectedParkForDetails.name}</span>
-                    </button>
-                </div>
-            )}
 
             {/* Top Right Action Buttons Group */}
             <div className="absolute top-[180px] md:top-4 right-4 flex flex-col gap-3 z-10">
