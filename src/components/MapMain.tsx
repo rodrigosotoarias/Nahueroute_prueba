@@ -5,7 +5,7 @@ import { supabase } from '../supabaseClient';
 import { type Camping, type Route } from '../types';
 import { useGeolocation } from '../useGeolocation';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Tent, Crosshair, LogOut, Layers, Route as RouteIcon, Signal, ChevronDown, MapPin, Trees } from 'lucide-react';
+import { Tent, Crosshair, LogOut, Layers, Route as RouteIcon, Signal, ChevronDown, MapPin, Trees, Flag } from 'lucide-react';
 import { CampingDetails } from './CampingDetails';
 import { RouteDetails } from './RouteDetails';
 import citiesData from '../data/cities.json';
@@ -69,9 +69,6 @@ const MAP_STYLES: Record<string, any> = {
             }
         },
         layers: [{ id: 'openmaptiles-layer', type: 'raster', source: 'openmaptiles-tiles', minzoom: 0, maxzoom: 19 }]
-    },
-    outdoor: {
-        uri: 'https://api.maptiler.com/maps/outdoor-v2/style.json?key=OpIi9ZULNHzrESv6T2vL'
     }
 };
 
@@ -116,7 +113,7 @@ export function MapMain({ onLogout }: MapMainProps) {
     // Sidebar States
     const [showCampings, setShowCampings] = useState(true);
     const [showRoutes, setShowRoutes] = useState(true);
-    const [basemapType, setBasemapType] = useState<'outdoor' | 'satellite' | 'opentopomap' | 'openmaptiles'>('outdoor');
+    const [basemapType, setBasemapType] = useState<'satellite' | 'opentopomap' | 'openmaptiles'>('opentopomap');
     const [showBasemapMenu, setShowBasemapMenu] = useState(false);
 
     // Advanced Filters Selectors
@@ -428,8 +425,17 @@ export function MapMain({ onLogout }: MapMainProps) {
         return [[minLon, minLat], [maxLon, maxLat]];
     };
 
+    const getMapPadding = () => {
+        const isMobile = window.innerWidth < 768; // Tailwind md breakpoint
+        if (isMobile) {
+            return { top: 40, bottom: window.innerHeight * 0.45, left: 20, right: 20 };
+        }
+        return { left: TOTAL_LEFT_OFFSET, top: 40, right: 40, bottom: 40 };
+    };
+
     const flyToLocation = (item: any) => {
         if (!mapRef.current) return;
+        const padding = getMapPadding();
 
         if (item.type === 'park') {
             setSelectedParkForDetails(item);
@@ -443,17 +449,17 @@ export function MapMain({ onLogout }: MapMainProps) {
                     if (item.geom.type === 'Point') {
                         mapRef.current.flyTo({
                             center: item.geom.coordinates,
-                            zoom: 11,
+                            zoom: 10,
                             essential: true,
-                            padding: { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 }
+                            padding
                         });
                     } else {
                         const bbox = calculateBBox(item.geom.coordinates);
                         mapRef.current.fitBounds(bbox, {
-                            padding: { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 },
+                            padding,
                             essential: true,
                             duration: 1500,
-                            maxZoom: 14
+                            maxZoom: 10
                         });
                     }
                 }
@@ -498,10 +504,10 @@ export function MapMain({ onLogout }: MapMainProps) {
             if (mapRef.current) {
                 const bbox = calculateBBox(item.geom.coordinates);
                 mapRef.current.fitBounds(bbox, {
-                    padding: { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 },
+                    padding,
                     essential: true,
                     duration: 1500,
-                    maxZoom: 15
+                    maxZoom: 14 // smoother zoom, not as deep
                 });
             }
         } else if (center) {
@@ -515,10 +521,10 @@ export function MapMain({ onLogout }: MapMainProps) {
             if (mapRef.current && center) {
                 mapRef.current.flyTo({
                     center: center,
-                    zoom: 15,
+                    zoom: 14,
                     essential: true,
                     duration: 1500,
-                    padding: { left: TOTAL_LEFT_OFFSET, top: 0, right: 0, bottom: 0 }
+                    padding
                 });
             }
         }
@@ -653,38 +659,6 @@ export function MapMain({ onLogout }: MapMainProps) {
         );
     };
 
-    const onMapLoad = (e: any) => {
-        const map = e.target;
-        // Only hide layers if we are using the outdoor vector style
-        if (basemapType !== 'outdoor') return;
-
-        const layers = map.getStyle().layers;
-        if (!layers) return;
-
-        layers.forEach((layer: any) => {
-            const id = layer.id.toLowerCase();
-
-            // Hide all labels, POIs, transit icons, house numbers, water names, road names, contour text
-            if (
-                id.includes('label') ||
-                id.includes('place') ||
-                id.includes('poi') ||
-                id.includes('transit') ||
-                id.includes('housenumber') ||
-                id.includes('waterway-name') ||
-                id.includes('road-name') ||
-                id.includes('contour')
-            ) {
-                // We mainly want to hide text/symbols, but contour lines also have text sometimes.
-                // Disabling the whole contour layer hides the lines too.
-                // Let's hide all symbol layers matching the above, and any layer explicitly named 'contour-text' or similar.
-                if (layer.type === 'symbol' || id.includes('contour-text') || id.includes('text')) {
-                    map.setLayoutProperty(layer.id, 'visibility', 'none');
-                }
-            }
-        });
-    };
-
     return (
         <div className="w-screen h-screen relative">
             <Map
@@ -695,7 +669,6 @@ export function MapMain({ onLogout }: MapMainProps) {
                 onClick={onMapClick}
                 onMouseEnter={onMouseEnter}
                 onMouseLeave={onMouseLeave}
-                onLoad={onMapLoad}
                 cursor={cursor}
                 interactiveLayerIds={interactiveLayerIds}
                 style={MAP_CONTAINER_STYLE}
@@ -914,7 +887,7 @@ export function MapMain({ onLogout }: MapMainProps) {
             </Map>
 
             {/* Sidebar Controls */}
-            <div className={`absolute top-1/2 -translate-y-1/2 flex flex-col items-center gap-4 z-20 transition-all duration-300 ease-in-out ${selectedCamping || selectedRoute || selectedParkForDetails ? 'left-[416px]' : 'left-4'}`}>
+            <div className={`absolute top-1/2 -translate-y-1/2 flex flex-col items-center gap-4 z-20 transition-all duration-300 ease-in-out ${selectedCamping || selectedRoute || selectedParkForDetails ? 'left-2 md:left-[416px]' : 'left-2 md:left-4'}`}>
 
                 {/* Independent Pudu Emblem Button */}
                 <button
@@ -958,11 +931,11 @@ export function MapMain({ onLogout }: MapMainProps) {
                                     </div>
                                     <div className="p-2 flex flex-col gap-1">
                                         <button
-                                            onClick={() => { setBasemapType('outdoor'); setShowBasemapMenu(false); }}
-                                            className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 ${basemapType === 'outdoor' ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]' : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'}`}
+                                            onClick={() => { setBasemapType('opentopomap'); setShowBasemapMenu(false); }}
+                                            className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 ${basemapType === 'opentopomap' ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]' : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'}`}
                                         >
-                                            <div className={`w-2 h-2 rounded-full ${basemapType === 'outdoor' ? 'bg-[#26a69a]' : 'bg-[#26a69a] opacity-0 group-hover:opacity-100'}`}></div>
-                                            Outdoor (Limpio)
+                                            <div className={`w-2 h-2 rounded-full ${basemapType === 'opentopomap' ? 'bg-[#26a69a]' : 'bg-[#26a69a] opacity-0 group-hover:opacity-100'}`}></div>
+                                            OpenTopoMap
                                         </button>
                                         <button
                                             onClick={() => { setBasemapType('satellite'); setShowBasemapMenu(false); }}
@@ -1164,10 +1137,22 @@ export function MapMain({ onLogout }: MapMainProps) {
 
             {/* Logout Button */}
             <button
-                className="absolute top-4 right-4 p-2 bg-white/90 backdrop-blur rounded-lg shadow-lg hover:bg-red-50 text-red-600 transition-colors z-10 flex items-center gap-2 text-sm font-medium"
+                className="absolute top-4 right-4 p-2 bg-white/90 backdrop-blur rounded-lg shadow-lg hover:bg-red-50 text-red-600 transition-colors z-10 flex items-center justify-center"
                 onClick={onLogout}
+                title="Cerrar sesión"
             >
                 <LogOut size={16} />
+            </button>
+
+            {/* Report Button */}
+            <button
+                className="absolute top-16 right-4 p-2 bg-white/90 backdrop-blur rounded-lg shadow-lg hover:bg-orange-50 text-orange-500 transition-colors z-10 flex items-center justify-center"
+                onClick={() => {
+                    console.log("Report form opening soon...");
+                }}
+                title="Reportar problema"
+            >
+                <Flag size={16} />
             </button>
 
             {/* Geolocate Button */}
