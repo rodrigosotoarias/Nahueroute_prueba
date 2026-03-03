@@ -1198,7 +1198,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                         className="bg-white/95 backdrop-blur-md shadow-2xl border-[3px] border-[#2D5A27] rounded-full py-3 px-7 flex items-center gap-3 hover:bg-[#f0f7ef] transition-all text-[#2D5A27] font-bold hover:scale-105 active:scale-95"
                     >
                         <Trees size={22} />
-                        <span className="text-base">Volver al Parque {selectedParkForDetails.nombre || selectedParkForDetails.name}</span>
+                        <span className="text-base">Volver al Parque</span>
                     </button>
                 </div>
             )}
