@@ -1,13 +1,14 @@
-import { X, Star, Phone, Navigation, ShowerHead, Droplets, Flame, MapPin, Zap, MessageSquare, Home, Info, Share2, Globe, Calendar } from 'lucide-react';
+import { X, Star, Phone, Navigation, ShowerHead, Droplets, Flame, MapPin, Zap, MessageSquare, Home, Info, Share2, Globe, Calendar, Trees } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { type Camping } from '../types';
 
 interface CampingDetailsProps {
     camping: Camping;
     onClose: () => void;
+    onBackToPark?: () => void;  // si el camping está dentro de un parque seleccionado
 }
 
-export function CampingDetails({ camping, onClose }: CampingDetailsProps) {
+export function CampingDetails({ camping, onClose, onBackToPark }: CampingDetailsProps) {
     const name = camping.Nombre || camping.name;
     const rating = camping.Valoracion?.replace(',', '.') || camping.rating;
     const isPetFriendly = camping.Mascotas?.toLowerCase().includes('si') || camping["Pet-friendly"]?.toLowerCase().includes('si');
@@ -73,6 +74,17 @@ export function CampingDetails({ camping, onClose }: CampingDetailsProps) {
                 >
                     <X size={20} />
                 </button>
+                {/* Botón volver al parque — solo si el camping está dentro de un parque */}
+                {onBackToPark && (
+                    <button
+                        onClick={onBackToPark}
+                        className="absolute top-4 left-4 flex items-center gap-1.5 px-3 py-2 bg-[#1BB39A]/90 backdrop-blur-md text-white rounded-full hover:bg-[#1BB39A] transition-colors z-20 text-xs font-bold shadow-lg"
+                        title="Volver al parque nacional"
+                    >
+                        <Trees size={14} />
+                        <span>Volver al parque</span>
+                    </button>
+                )}
                 <div className="absolute bottom-0 left-0 w-full h-24 bg-gradient-to-t from-[#Ece5d3] to-transparent"></div>
             </div>
 

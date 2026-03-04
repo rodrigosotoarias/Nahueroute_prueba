@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import Map, { Marker, Source, Layer, type MapRef } from 'react-map-gl/maplibre';
+import maplibregl from 'maplibre-gl';
+import maplibreContour from 'maplibre-contour';
 import useSupercluster from 'use-supercluster';
 import { supabase } from '../supabaseClient';
 import { type Camping, type Route } from '../types';
@@ -12,6 +14,37 @@ import citiesData from '../data/cities.json';
 import { ParksModal } from './ParksModal';
 import { ParkDetails } from './ParkDetails';
 import booleanIntersects from '@turf/boolean-intersects';
+
+// ── Contour lines setup (module-level, runs once) ────────────────────────────
+const { DemSource } = maplibreContour;
+const demSource = new DemSource({
+    url: 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
+    encoding: 'terrarium',
+    maxzoom: 13,
+    worker: true,
+    cacheSize: 200,
+});
+
+// Register the custom protocols with MapLibre GL so the terrain style can use them
+demSource.setupMaplibre(maplibregl);
+
+// Contour tile URL: líneas cada 100m en todos los niveles de zoom relevantes
+const CONTOUR_SOURCE_URL = demSource.contourProtocolUrl({
+    // [minor interval, major interval] en metros por nivel de zoom
+    thresholds: {
+        9: [500, 2000],
+        10: [200, 1000],
+        11: [100, 500],
+        12: [100, 500],
+        13: [100, 500],
+        14: [100, 500],
+    },
+    elevationKey: 'ele',
+    levelKey: 'level',
+    contourLayer: 'contours',
+    overzoom: 1,
+});
+// ─────────────────────────────────────────────────────────────────────────────
 
 const CHILE_REGIONS = [
     { name: 'Arica y Parinacota', fullName: 'Región de Arica y Parinacota', bbox: [[-70.377, -19.229], [-68.918, -17.498]], lat: -18.4746, lon: -70.2975, zoom: 7.5 },
@@ -57,8 +90,118 @@ const MAP_STYLES: Record<string, any> = {
             }
         },
         layers: [{ id: 'openmaptiles-layer', type: 'raster', source: 'openmaptiles-tiles', minzoom: 0, maxzoom: 19 }]
+    },
+    terrain: {
+        version: 8,
+        glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+        sources: {
+            // CartoDB Light (más claro que Voyager): fondo casi blanco, estilo AllTrails
+            'carto-light-nolabels': {
+                type: 'raster',
+                tiles: [
+                    'https://a.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',
+                    'https://b.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',
+                    'https://c.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png'
+                ],
+                tileSize: 256,
+                attribution: '&copy; <a href="https://carto.com">CARTO</a> &copy; OpenStreetMap contributors'
+            },
+            // DEM compartido (mismo que contornos, reutiliza el cache del worker)
+            'terrain-dem-shared': {
+                type: 'raster-dem',
+                tiles: [demSource.sharedDemProtocolUrl],
+                tileSize: 256,
+                maxzoom: 13,
+            },
+            // Curvas de nivel vectoriales desde AWS DEM via maplibre-contour
+            'contour-source': {
+                type: 'vector',
+                tiles: [CONTOUR_SOURCE_URL],
+                minzoom: 9,
+                maxzoom: 14,
+            }
+        },
+        layers: [
+            // Capa 1: base blanca/crema (AllTrails usa un fondo casi blanco)
+            { id: 'terrain-base', type: 'raster', source: 'carto-light-nolabels', minzoom: 0, maxzoom: 22 },
+
+            // Capa 2: hillshade suave — da profundidad sin dominar el mapa
+            // AllTrails usa hillshade sutil con sombras calidas y baja exageracion
+            {
+                id: 'terrain-hillshade',
+                type: 'hillshade',
+                source: 'terrain-dem-shared',
+                paint: {
+                    'hillshade-illumination-direction': 315,
+                    'hillshade-illumination-anchor': 'viewport',
+                    'hillshade-exaggeration': 0.12,         // casi nulo — solo sugiere relieve
+                    'hillshade-shadow-color': '#ede6dc',    // sombra casi blanca, muy cremosa
+                    'hillshade-highlight-color': '#ffffff',
+                    'hillshade-accent-color': '#f0ebe3',
+                }
+            },
+
+            // Capa 3: curvas menores (cada 100m) — muy tenues, tono arena claro
+            {
+                id: 'contour-lines-minor',
+                type: 'line',
+                source: 'contour-source',
+                'source-layer': 'contours',
+                filter: ['all',
+                    ['==', ['%', ['to-number', ['get', 'ele']], 100], 0],
+                    ['==', ['get', 'level'], 0]
+                ],
+                minzoom: 11,
+                paint: {
+                    'line-color': '#d4bc96',     // crema muy claro
+                    'line-width': 0.55,
+                    'line-opacity': 0.4,
+                }
+            },
+
+            // Capa 4: curvas maestras (cada 500m) — ligeramente más visibles
+            {
+                id: 'contour-lines-major',
+                type: 'line',
+                source: 'contour-source',
+                'source-layer': 'contours',
+                filter: ['==', ['get', 'level'], 1],
+                minzoom: 9,
+                paint: {
+                    'line-color': '#b8986a',     // crema dorado suave
+                    'line-width': 0.9,
+                    'line-opacity': 0.55,
+                }
+            },
+
+            // Capa 5: etiquetas de cota — solo en curvas maestras (cada 500m)
+            // symbol-spacing alto para no aparecer seguido (AllTrails es muy discreto con las cotas)
+            {
+                id: 'contour-labels',
+                type: 'symbol',
+                source: 'contour-source',
+                'source-layer': 'contours',
+                filter: ['==', ['get', 'level'], 1],
+                minzoom: 11,
+                layout: {
+                    'symbol-placement': 'line',
+                    'text-field': ['concat', ['to-string', ['get', 'ele']], 'm'],
+                    'text-font': ['Noto Sans Regular'],
+                    'text-size': 9,
+                    'text-max-angle': 30,
+                    'symbol-spacing': 500,       // bastante separadas, poco clutter
+                    'text-padding': 12,
+                },
+                paint: {
+                    'text-color': '#b09060',             // crema dorado muy suave
+                    'text-halo-color': 'rgba(255,253,250,0.95)',
+                    'text-halo-width': 1.5,
+                }
+            }
+        ]
     }
 };
+
 
 // Define constants outside component
 const MAP_CONTAINER_STYLE = { width: '100%', height: '100%' };
@@ -101,7 +244,7 @@ export function MapMain({ onLogout }: MapMainProps) {
     // Sidebar States
     const [showCampings, setShowCampings] = useState(true);
     const [showRoutes, setShowRoutes] = useState(true);
-    const [basemapType, setBasemapType] = useState<'satellite' | 'openmaptiles'>('openmaptiles');
+    const [basemapType, setBasemapType] = useState<'satellite' | 'openmaptiles' | 'terrain'>('openmaptiles');
     const [showBasemapMenu, setShowBasemapMenu] = useState(false);
 
     // Advanced Filters Selectors
@@ -483,8 +626,9 @@ export function MapMain({ onLogout }: MapMainProps) {
                 // Campings / puntos: centrar entre buscador (top) y BottomSheet abierto (bottom)
                 return { top: 120, bottom: Math.round(window.innerHeight * 0.48), left: 75, right: 10 };
             }
-            // Parks (polígonos): top alto para empujar el shape al nivel de los iconos laterales
-            return { top: 220, bottom: 80, left: 75, right: 10 };
+            // Parks (polígonos): compensar header+filtros arriba (~130px) y bottom nav (~80px)
+            // Se agrega más padding arriba para que el shape quede centrado en la zona visible
+            return { top: 140, bottom: 80, left: 75, right: 20 };
         }
         return { left: TOTAL_LEFT_OFFSET, top: 40, right: 40, bottom: 40 };
     };
@@ -502,47 +646,28 @@ export function MapMain({ onLogout }: MapMainProps) {
             const isMobileScreen = typeof window !== 'undefined' && window.innerWidth < 768;
 
             if (isMobileScreen && item.geom && item.geom.coordinates) {
-                // === MOBILE: Secuencia Zoom Out → FitBounds ===
-                // Calcular el centro aproximado del bbox del parque
+                // === MOBILE: FitBounds directo sin zoom-out previo ===
+                // Un solo movimiento para evitar el efecto de reposicionamiento tardío
                 const bbox = item.geom.type === 'Point'
                     ? null
                     : calculateBBox(item.geom.coordinates);
 
-                const approxCenter: [number, number] = item.geom.type === 'Point'
-                    ? item.geom.coordinates
-                    : [
-                        (bbox![0][0] + bbox![1][0]) / 2,
-                        (bbox![0][1] + bbox![1][1]) / 2
-                    ];
-
-                // Paso 1: Zoom out ligero para dar contexto espacial de Chile
-                mapRef.current.flyTo({
-                    center: approxCenter,
-                    zoom: 6.5,
-                    duration: 900,
-                    essential: true,
-                });
-
-                // Paso 2: FitBounds al shape completo del parque
-                setTimeout(() => {
-                    if (!mapRef.current) return;
-                    if (item.geom.type === 'Point') {
-                        mapRef.current.flyTo({
-                            center: item.geom.coordinates,
-                            zoom: 12,
-                            essential: true,
-                            duration: 1200,
-                            padding: getMapPadding()
-                        });
-                    } else {
-                        mapRef.current.fitBounds(bbox!, {
-                            padding: getMapPadding(),
-                            essential: true,
-                            duration: 1200,
-                            maxZoom: 14
-                        });
-                    }
-                }, 950);
+                if (item.geom.type === 'Point') {
+                    mapRef.current.flyTo({
+                        center: item.geom.coordinates,
+                        zoom: 12,
+                        essential: true,
+                        duration: 1200,
+                        padding: getMapPadding()
+                    });
+                } else {
+                    mapRef.current.fitBounds(bbox!, {
+                        padding: getMapPadding(),
+                        essential: true,
+                        duration: 1200,
+                        maxZoom: 14
+                    });
+                }
             } else {
                 // === DESKTOP: navegación directa sin zoom-out previo ===
                 setTimeout(() => {
@@ -617,8 +742,28 @@ export function MapMain({ onLogout }: MapMainProps) {
             setSearchQuery(item.Nombre || item.name);
             setSelectedCamping(item);
             setSelectedRoute(null);
-            // DO NOT clear selectedParkForDetails so the park stays visible
-            // setSelectedParkForDetails(null);
+
+            // Misma lógica que las rutas: verificar si el camping está dentro del parque
+            if (selectedParkForDetails) {
+                let isInsidePark = false;
+                if (selectedParkForDetails.geom && item.geom) {
+                    try {
+                        isInsidePark = booleanIntersects(selectedParkForDetails.geom, item.geom);
+                    } catch (e) {
+                        console.warn('Intersection check (camping-park) failed', e);
+                    }
+                }
+
+                if (isInsidePark) {
+                    // Camping dentro del parque: minimizar panel del parque
+                    // CampingDetails mostrará el botón "Volver al parque"
+                    setIsParkDetailsMinimized(true);
+                } else {
+                    // Camping fuera del parque: cerrar el parque completamente
+                    setSelectedParkForDetails(null);
+                    setIsParkDetailsMinimized(false);
+                }
+            }
 
             if (mapRef.current && center) {
                 mapRef.current.flyTo({
@@ -626,7 +771,7 @@ export function MapMain({ onLogout }: MapMainProps) {
                     zoom: 14,
                     essential: true,
                     duration: 1500,
-                    padding: getMapPadding('point')  // padding dinámico: considera BottomSheet abierto
+                    padding: getMapPadding('point')
                 });
             }
         }
@@ -1110,6 +1255,13 @@ export function MapMain({ onLogout }: MapMainProps) {
                                             <div className={`w-2 h-2 rounded-full ${basemapType === 'openmaptiles' ? 'bg-[#26a69a]' : 'bg-[#26a69a] opacity-0 group-hover:opacity-100'}`}></div>
                                             OpenMapTiles
                                         </button>
+                                        <button
+                                            onClick={() => { setBasemapType('terrain'); setShowBasemapMenu(false); }}
+                                            className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-3 ${basemapType === 'terrain' ? 'bg-[#1a130f] text-[#26a69a] shadow-lg shadow-[#1a130f]' : 'text-[#d2c2b3] hover:bg-[#1a130f]/50 hover:text-[#26a69a]'}`}
+                                        >
+                                            <div className={`w-2 h-2 rounded-full ${basemapType === 'terrain' ? 'bg-[#26a69a]' : 'bg-[#26a69a] opacity-0 group-hover:opacity-100'}`}></div>
+                                            🏔 Terreno
+                                        </button>
                                     </div>
                                 </div>
                             </>
@@ -1122,7 +1274,17 @@ export function MapMain({ onLogout }: MapMainProps) {
             {selectedCamping && (
                 <CampingDetails
                     camping={selectedCamping}
-                    onClose={() => setSelectedCamping(null)}
+                    onClose={() => {
+                        setSelectedCamping(null);
+                        // Si había un parque minimizado, restaurarlo al cerrar el camping
+                        if (isParkDetailsMinimized) {
+                            setIsParkDetailsMinimized(false);
+                        }
+                    }}
+                    onBackToPark={selectedParkForDetails && isParkDetailsMinimized ? () => {
+                        setSelectedCamping(null);
+                        setIsParkDetailsMinimized(false);
+                    } : undefined}
                 />
             )}
 
